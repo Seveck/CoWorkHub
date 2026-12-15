@@ -115,6 +115,14 @@ public class Booking {
         return Duration.between(startTime, endTime);
     }
 
+    /**
+     * Si la reserva descuenta horas del plan del miembro: todas menos las canceladas
+     * a tiempo, cuyas horas se devolvieron (RN-08).
+     */
+    public boolean consumesPlanHours() {
+        return status != BookingStatus.CANCELLED || !hoursReturned;
+    }
+
     public Long getId() {
         return id;
     }

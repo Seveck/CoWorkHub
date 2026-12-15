@@ -1,9 +1,10 @@
 package com.coworkhub.business.service.impl;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ import com.coworkhub.business.exception.BusinessRule;
 import com.coworkhub.business.exception.BusinessRuleException;
 import com.coworkhub.business.exception.ResourceNotFoundException;
 import com.coworkhub.business.mapper.BookingMapper;
+import com.coworkhub.business.rules.BookingCostCalculator;
 import com.coworkhub.business.rules.BookingRulesValidator;
 import com.coworkhub.business.service.BookingService;
 import com.coworkhub.persistence.entity.AdditionalService;
@@ -41,17 +43,20 @@ public class BookingServiceImpl implements BookingService {
     private final MemberRepository memberRepository;
     private final AdditionalServiceRepository serviceRepository;
     private final BookingRulesValidator rules;
+    private final BookingCostCalculator costCalculator;
 
     public BookingServiceImpl(BookingRepository bookingRepository,
                               RoomRepository roomRepository,
                               MemberRepository memberRepository,
                               AdditionalServiceRepository serviceRepository,
-                              BookingRulesValidator rules) {
+                              BookingRulesValidator rules,
+                              BookingCostCalculator costCalculator) {
         this.bookingRepository = bookingRepository;
         this.roomRepository = roomRepository;
         this.memberRepository = memberRepository;
         this.serviceRepository = serviceRepository;
         this.rules = rules;
+        this.costCalculator = costCalculator;
     }
 
     /**
@@ -96,7 +101,7 @@ public class BookingServiceImpl implements BookingService {
         Booking booking = new Booking(room, member, start, end, request.asistentes(), now);
         groupByService(request).forEach((serviceId, quantity) ->
                 booking.addItem(new BookingItem(getService(serviceId), quantity)));
-        applyCosts(booking);
+        costCalculator.applyCosts(booking, usedHoursInMonth(member, start));
 
         return BookingMapper.toResponse(bookingRepository.save(booking));
     }
@@ -110,18 +115,12 @@ public class BookingServiceImpl implements BookingService {
         return quantities;
     }
 
-    /** Costo provisional: todas las horas a la tarifa de la sala, más los servicios. */
-    private static void applyCosts(Booking booking) {
-        BigDecimal hours = BigDecimal.valueOf(booking.duration().toMinutes())
-                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
-        BigDecimal roomCost = booking.getRoom().getHourlyRate().multiply(hours).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal servicesCost = booking.getItems().stream()
-                .map(BookingItem::subtotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, RoundingMode.HALF_UP);
-        booking.setRoomCost(roomCost);
-        booking.setServicesCost(servicesCost);
-        booking.setTotalCost(roomCost.add(servicesCost));
+    /** Horas del plan que el miembro ya usó en el mes en que cae la reserva. */
+    private BigDecimal usedHoursInMonth(Member member, LocalDateTime start) {
+        YearMonth month = YearMonth.from(start);
+        List<Booking> bookingsInMonth = bookingRepository.findByMemberIdAndStartTimeGreaterThanEqualAndStartTimeLessThan(
+                member.getId(), month.atDay(1).atStartOfDay(), month.plusMonths(1).atDay(1).atStartOfDay());
+        return costCalculator.usedHours(bookingsInMonth);
     }
 
     private AdditionalService getService(Long id) {
