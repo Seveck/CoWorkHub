@@ -1,0 +1,181 @@
+# CoWorkHub
+
+Aplicación web para la gestión de una red de coworking: sedes, salas, equipamiento, servicios adicionales, planes de membresía, miembros y reservas.
+
+El sistema evita las reservas duplicadas, controla las horas que consume cada miembro según su plan, aplica una regla uniforme para el cobro de cancelaciones y garantiza que cada usuario acceda solo a las funcionalidades y los datos que le corresponden según su rol.
+
+- **Backend:** API REST con Spring Boot.
+- **Frontend:** HTML, CSS y JavaScript que consume la API.
+- **Base de datos:** MySQL.
+
+## Integrantes
+
+- Seveck — trabajo individual.
+
+## Tecnologías
+
+| Tecnología | Versión |
+|---|---|
+| Java | 21 |
+| Spring Boot | 4.1.3 (Web MVC, Data JPA, Validation, Actuator) |
+| Maven | Wrapper incluido (`./mvnw`) |
+| MySQL | 8.4 |
+| Hibernate | 7 |
+| Docker | Opcional, para la base de datos |
+
+## Requisitos previos
+
+- **JDK 21.** Compruébalo con `java -version` y `javac -version`. Si tienes varias versiones, apunta `JAVA_HOME` al JDK 21 antes de ejecutar Maven:
+  ```bash
+  export JAVA_HOME=/ruta/al/jdk-21
+  ```
+- **MySQL 8**, instalado o en Docker (ver abajo).
+- No hace falta instalar Maven: el proyecto trae el wrapper `./mvnw` (`mvnw.cmd` en Windows).
+
+## Preparar MySQL
+
+La aplicación se conecta a la base `coworkhub` con el usuario `coworkhub` y la contraseña `coworkhub` (solo para desarrollo).
+
+### Opción A: MySQL instalado
+
+Entra a la consola de MySQL como `root` y ejecuta:
+
+```sql
+CREATE DATABASE coworkhub CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'coworkhub'@'%' IDENTIFIED BY 'coworkhub';
+GRANT ALL PRIVILEGES ON coworkhub.* TO 'coworkhub'@'%';
+FLUSH PRIVILEGES;
+```
+
+### Opción B: Docker
+
+```bash
+docker run -d --name coworkhub-mysql \
+  -e MYSQL_DATABASE=coworkhub \
+  -e MYSQL_USER=coworkhub \
+  -e MYSQL_PASSWORD=coworkhub \
+  -e MYSQL_ROOT_PASSWORD=root \
+  -p 3306:3306 \
+  -v coworkhub-datos:/var/lib/mysql \
+  mysql:8.4
+```
+
+En Windows (PowerShell o CMD) escríbelo en una sola línea, sin las `\`. La primera vez tarda unos segundos: espera a que `docker logs coworkhub-mysql` muestre `ready for connections`.
+
+| Para... | Comando |
+|---|---|
+| Ver si está corriendo | `docker ps` |
+| Detenerlo y volver a iniciarlo | `docker stop coworkhub-mysql` · `docker start coworkhub-mysql` |
+| Abrir la consola de MySQL (contraseña `coworkhub`) | `docker exec -it coworkhub-mysql mysql -u coworkhub -p coworkhub` |
+| Borrarlo, con todos sus datos | `docker rm -f coworkhub-mysql` y después `docker volume rm coworkhub-datos` |
+
+Si el puerto `3306` ya está ocupado, usa `-p 3307:3306` y define `DB_URL` con ese puerto (ver variables de entorno).
+
+## Instalación
+
+```bash
+git clone https://github.com/Seveck/CoWorkHub.git
+cd CoWorkHub
+./mvnw clean package -DskipTests
+```
+
+## Configuración mediante variables de entorno
+
+Todas tienen un valor por defecto en `src/main/resources/application.properties`, así que solo hace falta definirlas si tu entorno es distinto.
+
+| Variable | Valor por defecto | Para qué sirve |
+|---|---|---|
+| `SERVER_PORT` | `8080` | Puerto del backend |
+| `DB_URL` | `jdbc:mysql://localhost:3306/coworkhub?...` | URL de conexión a MySQL |
+| `DB_USERNAME` | `coworkhub` | Usuario de MySQL |
+| `DB_PASSWORD` | `coworkhub` | Contraseña de MySQL |
+
+Ejemplo con MySQL en el puerto 3307:
+
+```bash
+export DB_URL="jdbc:mysql://localhost:3307/coworkhub?connectionTimeZone=LOCAL&forceConnectionTimeZoneToSession=true"
+```
+
+Las reglas de reserva y cancelación (duración mínima y máxima, anticipación, porcentaje de cargo) también se configuran en `application.properties` con las claves `coworkhub.reservas.*` y `coworkhub.cancelacion.*`. La aplicación valida esos valores al arrancar y no inicia si son incoherentes.
+
+## Ejecución
+
+### Backend
+
+Con la base de datos corriendo:
+
+```bash
+./mvnw spring-boot:run
+```
+
+La API queda en `http://localhost:8080`. Para comprobar que está funcionando:
+
+```bash
+curl http://localhost:8080/actuator/health
+# {"status":"UP"}
+```
+
+Cada arranque borra las tablas, las vuelve a crear y carga los datos de prueba de `src/main/resources/import.sql` (`spring.jpa.hibernate.ddl-auto=create`): siempre se empieza con los mismos datos.
+
+### Frontend
+
+_Pendiente._
+
+## Datos de prueba
+
+`import.sql` carga 2 sedes, 7 salas (una inactiva), 5 equipamientos, 4 servicios adicionales, 4 planes, 5 miembros (uno suspendido), 4 usuarios y 16 reservas en distintos estados. Las fechas de las reservas se calculan a partir del día de arranque, así que las futuras siempre son futuras.
+
+### Usuarios de prueba
+
+| Usuario | Contraseña | Rol | Miembro |
+|---|---|---|---|
+| `admin` | `admin123` | `ADMIN` | — |
+| `recepcion` | `recepcion123` | `RECEPTIONIST` | — |
+| `ana` | `ana123` | `MEMBER` | Ana Gómez (plan Básico) |
+| `carlos` | `carlos123` | `MEMBER` | Carlos Pérez (plan Profesional) |
+
+Laura Martínez, Jorge Ramírez (suspendido) y Sofía Torres no tienen cuenta: el `ADMIN` o el `RECEPTIONIST` reserva a su nombre.
+
+## Roles
+
+| Rol | Qué puede hacer |
+|---|---|
+| `ADMIN` | Todo. Es el único que crea, modifica o elimina catálogos (sedes, salas, equipamiento, servicios adicionales y planes). |
+| `RECEPTIONIST` | Gestiona los miembros y todas las reservas. |
+| `MEMBER` | Consulta catálogos y disponibilidad. Crea, ve, modifica y cancela solo sus reservas, y ve solo su consumo. |
+
+## Endpoints disponibles
+
+Base: `http://localhost:8080`
+
+| Recurso | Endpoints |
+|---|---|
+| Salud | `GET /actuator/health` |
+| Sedes | `GET/POST /api/sedes`, `GET/PUT/DELETE /api/sedes/{id}` |
+| Equipamiento | `GET/POST /api/equipamientos`, `GET/PUT/DELETE /api/equipamientos/{id}` |
+
+Ejemplo:
+
+```bash
+curl -X POST http://localhost:8080/api/sedes \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"CoWorkHub Sur","ciudad":"Cali","direccion":"Calle 5 # 10-20","horaApertura":"08:00","horaCierre":"19:00"}'
+```
+
+## Documentación de la API (Swagger)
+
+_Pendiente._ Estará en `http://localhost:8080/doc/swagger-ui.html`.
+
+## Estructura del proyecto
+
+```
+src/main/java/com/coworkhub
+├── config          Beans de configuración (Clock, PasswordEncoder, reglas)
+├── presentation    Controladores REST
+├── business        Servicios (interfaz + implementación), DTO, mappers y excepciones
+└── persistence     Entidades JPA y repositorios
+```
+
+## Evidencias de funcionamiento
+
+_Pendiente._
