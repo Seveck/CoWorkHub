@@ -156,6 +156,7 @@ Base: `http://localhost:8080`
 | Salas | `GET/POST /api/salas` (`GET` acepta `?sedeId=`), `GET/PUT/DELETE /api/salas/{id}` |
 | Servicios adicionales | `GET/POST /api/servicios-adicionales`, `GET/PUT/DELETE /api/servicios-adicionales/{id}` |
 | Planes | `GET/POST /api/planes`, `GET/PUT/DELETE /api/planes/{id}` |
+| Miembros | `GET /api/miembros?nombre=&estado=`, `POST /api/miembros`, `GET/PUT/DELETE /api/miembros/{id}`, `PATCH /api/miembros/{id}/suspender`, `PATCH /api/miembros/{id}/activar` |
 
 Ejemplo:
 
