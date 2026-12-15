@@ -158,6 +158,7 @@ Base: `http://localhost:8080`
 | Planes | `GET/POST /api/planes`, `GET/PUT/DELETE /api/planes/{id}` |
 | Miembros | `GET /api/miembros?nombre=&estado=`, `POST /api/miembros`, `GET/PUT/DELETE /api/miembros/{id}`, `PATCH /api/miembros/{id}/suspender`, `PATCH /api/miembros/{id}/activar` |
 | Disponibilidad | `GET /api/disponibilidad?sedeId=&fecha=&horaInicio=&horaFin=` (opcionales: `capacidadMinima`, `equipamientoIds`) |
+| Reservas | `POST /api/reservas` |
 
 Ejemplo:
 

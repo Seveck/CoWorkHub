@@ -1,0 +1,131 @@
+package com.coworkhub.business.service.impl;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.coworkhub.business.dto.BookingRequest;
+import com.coworkhub.business.dto.BookingResponse;
+import com.coworkhub.business.dto.BookingServiceRequest;
+import com.coworkhub.business.exception.BusinessRule;
+import com.coworkhub.business.exception.BusinessRuleException;
+import com.coworkhub.business.exception.ResourceNotFoundException;
+import com.coworkhub.business.mapper.BookingMapper;
+import com.coworkhub.business.rules.BookingRulesValidator;
+import com.coworkhub.business.service.BookingService;
+import com.coworkhub.persistence.entity.AdditionalService;
+import com.coworkhub.persistence.entity.Booking;
+import com.coworkhub.persistence.entity.BookingItem;
+import com.coworkhub.persistence.entity.BookingStatus;
+import com.coworkhub.persistence.entity.Member;
+import com.coworkhub.persistence.entity.Room;
+import com.coworkhub.persistence.repository.AdditionalServiceRepository;
+import com.coworkhub.persistence.repository.BookingRepository;
+import com.coworkhub.persistence.repository.MemberRepository;
+import com.coworkhub.persistence.repository.RoomRepository;
+
+@Service
+@Transactional(readOnly = true)
+public class BookingServiceImpl implements BookingService {
+
+    private final BookingRepository bookingRepository;
+    private final RoomRepository roomRepository;
+    private final MemberRepository memberRepository;
+    private final AdditionalServiceRepository serviceRepository;
+    private final BookingRulesValidator rules;
+
+    public BookingServiceImpl(BookingRepository bookingRepository,
+                              RoomRepository roomRepository,
+                              MemberRepository memberRepository,
+                              AdditionalServiceRepository serviceRepository,
+                              BookingRulesValidator rules) {
+        this.bookingRepository = bookingRepository;
+        this.roomRepository = roomRepository;
+        this.memberRepository = memberRepository;
+        this.serviceRepository = serviceRepository;
+        this.rules = rules;
+    }
+
+    /**
+     * Crea la reserva. Para que dos solicitudes simultáneas no reserven el mismo horario (RN-01):
+     * <ol>
+     *   <li>Se bloquea la fila de la sala con SELECT ... FOR UPDATE antes de buscar cruces:
+     *       la segunda solicitud espera a que la primera termine.</li>
+     *   <li>La transacción usa READ COMMITTED: cuando la segunda continúa, la búsqueda de cruces
+     *       ve la reserva que la primera acaba de confirmar (con REPEATABLE READ, el valor por defecto
+     *       de MySQL, podría seguir viendo una foto vieja de la tabla).</li>
+     * </ol>
+     */
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BookingResponse create(BookingRequest request) {
+        if (request.miembroId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El miembro es obligatorio");
+        }
+        LocalDateTime start = request.inicio();
+        LocalDateTime end = request.fin();
+        rules.validateDuration(start, end);
+
+        // Siempre en el mismo orden (sala y después miembro) para evitar bloqueos cruzados.
+        Room room = roomRepository.findByIdForUpdate(request.salaId())
+                .orElseThrow(() -> new ResourceNotFoundException("La sala", request.salaId()));
+        Member member = memberRepository.findByIdForUpdate(request.miembroId())
+                .orElseThrow(() -> new ResourceNotFoundException("El miembro", request.miembroId()));
+
+        rules.validateMemberActive(member);
+        rules.validateSchedule(start, end, room.getLocation());
+        rules.validateRoom(room, request.asistentes());
+
+        LocalDateTime now = rules.now();
+        long activeFuture = bookingRepository.countByMemberIdAndStatusInAndStartTimeAfter(
+                member.getId(), BookingStatus.ACTIVE, now);
+        rules.validateActiveBookingsLimit(member, activeFuture);
+
+        if (bookingRepository.existsOverlap(room.getId(), start, end, BookingStatus.ACTIVE)) {
+            throw new BusinessRuleException(BusinessRule.RN_01, "La sala ya está reservada en ese horario");
+        }
+
+        Booking booking = new Booking(room, member, start, end, request.asistentes(), now);
+        groupByService(request).forEach((serviceId, quantity) ->
+                booking.addItem(new BookingItem(getService(serviceId), quantity)));
+        applyCosts(booking);
+
+        return BookingMapper.toResponse(bookingRepository.save(booking));
+    }
+
+    /** Si el mismo servicio viene repetido en la solicitud, se suman sus cantidades. */
+    private static Map<Long, Integer> groupByService(BookingRequest request) {
+        Map<Long, Integer> quantities = new LinkedHashMap<>();
+        for (BookingServiceRequest item : request.serviciosOrEmpty()) {
+            quantities.merge(item.servicioId(), item.cantidad(), Integer::sum);
+        }
+        return quantities;
+    }
+
+    /** Costo provisional: todas las horas a la tarifa de la sala, más los servicios. */
+    private static void applyCosts(Booking booking) {
+        BigDecimal hours = BigDecimal.valueOf(booking.duration().toMinutes())
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+        BigDecimal roomCost = booking.getRoom().getHourlyRate().multiply(hours).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal servicesCost = booking.getItems().stream()
+                .map(BookingItem::subtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+        booking.setRoomCost(roomCost);
+        booking.setServicesCost(servicesCost);
+        booking.setTotalCost(roomCost.add(servicesCost));
+    }
+
+    private AdditionalService getService(Long id) {
+        return serviceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("El servicio adicional", id));
+    }
+}
