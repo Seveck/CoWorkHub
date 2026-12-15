@@ -153,6 +153,9 @@ Base: `http://localhost:8080`
 | Salud | `GET /actuator/health` |
 | Sedes | `GET/POST /api/sedes`, `GET/PUT/DELETE /api/sedes/{id}` |
 | Equipamiento | `GET/POST /api/equipamientos`, `GET/PUT/DELETE /api/equipamientos/{id}` |
+| Salas | `GET/POST /api/salas` (`GET` acepta `?sedeId=`), `GET/PUT/DELETE /api/salas/{id}` |
+| Servicios adicionales | `GET/POST /api/servicios-adicionales`, `GET/PUT/DELETE /api/servicios-adicionales/{id}` |
+| Planes | `GET/POST /api/planes`, `GET/PUT/DELETE /api/planes/{id}` |
 
 Ejemplo:
 
