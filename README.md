@@ -157,6 +157,7 @@ Base: `http://localhost:8080`
 | Servicios adicionales | `GET/POST /api/servicios-adicionales`, `GET/PUT/DELETE /api/servicios-adicionales/{id}` |
 | Planes | `GET/POST /api/planes`, `GET/PUT/DELETE /api/planes/{id}` |
 | Miembros | `GET /api/miembros?nombre=&estado=`, `POST /api/miembros`, `GET/PUT/DELETE /api/miembros/{id}`, `PATCH /api/miembros/{id}/suspender`, `PATCH /api/miembros/{id}/activar` |
+| Disponibilidad | `GET /api/disponibilidad?sedeId=&fecha=&horaInicio=&horaFin=` (opcionales: `capacidadMinima`, `equipamientoIds`) |
 
 Ejemplo:
 
@@ -164,6 +165,12 @@ Ejemplo:
 curl -X POST http://localhost:8080/api/sedes \
   -H "Content-Type: application/json" \
   -d '{"nombre":"CoWorkHub Sur","ciudad":"Cali","direccion":"Calle 5 # 10-20","horaApertura":"08:00","horaCierre":"19:00"}'
+```
+
+Ejemplo de disponibilidad (salas de la sede 1 con proyector y videoconferencia, para 4 personas o más):
+
+```bash
+curl "http://localhost:8080/api/disponibilidad?sedeId=1&fecha=2030-06-03&horaInicio=09:00&horaFin=11:00&capacidadMinima=4&equipamientoIds=1,3"
 ```
 
 ## Documentación de la API (Swagger)
