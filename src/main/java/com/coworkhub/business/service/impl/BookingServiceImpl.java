@@ -7,11 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.coworkhub.business.dto.BookingFilter;
 import com.coworkhub.business.dto.BookingRequest;
@@ -20,6 +18,7 @@ import com.coworkhub.business.dto.BookingServiceRequest;
 import com.coworkhub.business.dto.CancellationResponse;
 import com.coworkhub.business.exception.BusinessRule;
 import com.coworkhub.business.exception.BusinessRuleException;
+import com.coworkhub.business.exception.InvalidRequestException;
 import com.coworkhub.business.exception.ResourceNotFoundException;
 import com.coworkhub.business.mapper.BookingMapper;
 import com.coworkhub.business.rules.BookingCostCalculator;
@@ -76,7 +75,7 @@ public class BookingServiceImpl implements BookingService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponse create(BookingRequest request) {
         if (request.miembroId() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El miembro es obligatorio");
+            throw new InvalidRequestException("El miembro es obligatorio");
         }
         LocalDateTime start = request.inicio();
         LocalDateTime end = request.fin();
@@ -126,8 +125,7 @@ public class BookingServiceImpl implements BookingService {
         } else if (filter.byStatus()) {
             bookings = bookingRepository.findByStatusOrderByStartTimeAsc(filter.estado());
         } else {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Use un solo filtro: miembroId, salaId y fecha, o estado");
+            throw new InvalidRequestException("Use un solo filtro: miembroId, salaId y fecha, o estado");
         }
         return bookings.stream().map(BookingMapper::toResponse).toList();
     }

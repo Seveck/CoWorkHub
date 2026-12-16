@@ -6,15 +6,14 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.coworkhub.business.dto.AvailabilityRequest;
 import com.coworkhub.business.dto.RoomResponse;
+import com.coworkhub.business.exception.InvalidRequestException;
 import com.coworkhub.business.service.AvailabilityService;
 
 import jakarta.validation.constraints.Min;
@@ -42,7 +41,7 @@ public class AvailabilityController {
             @RequestParam(required = false) @Min(value = 1, message = "La capacidad mínima debe ser al menos 1") Integer capacidadMinima,
             @RequestParam(required = false) Set<Long> equipamientoIds) {
         if (!horaInicio.isBefore(horaFin)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de inicio debe ser anterior a la hora de fin");
+            throw new InvalidRequestException("La hora de inicio debe ser anterior a la hora de fin");
         }
         return availabilityService.findAvailableRooms(
                 new AvailabilityRequest(sedeId, fecha, horaInicio, horaFin, capacidadMinima, equipamientoIds));

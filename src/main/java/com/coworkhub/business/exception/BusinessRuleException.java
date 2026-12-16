@@ -1,12 +1,9 @@
 package com.coworkhub.business.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
 /**
- * Se violó una regla de negocio.
+ * Se violó una regla de negocio. La capa de presentación la traduce a 409
+ * con el código de la regla (por ejemplo "RN-01").
  */
-@ResponseStatus(HttpStatus.CONFLICT)
 public class BusinessRuleException extends RuntimeException {
 
     private final BusinessRule rule;

@@ -184,6 +184,26 @@ curl "http://localhost:8080/api/disponibilidad?sedeId=1&fecha=2030-06-03&horaIni
 
 Las reservas 14, 15 y 16 de `import.sql` empiezan unas 1,5 h, 5 h y 30 h después de arrancar la aplicación, para probar los tres casos.
 
+## Respuestas de error
+
+Todo error responde con el mismo cuerpo. `codigo` es la regla de negocio violada o el tipo de error:
+
+```json
+{
+  "error": "La sala ya está reservada en ese horario",
+  "codigo": "RN-01",
+  "timestamp": "2030-06-03T13:00:00Z"
+}
+```
+
+| Código HTTP | Cuándo | `codigo` |
+|---|---|---|
+| `400` | Datos faltantes o con formato inválido | `VALIDACION`, `SOLICITUD_INVALIDA` |
+| `404` | El recurso o la ruta no existen | `NO_ENCONTRADO` |
+| `409` | Se viola una regla de negocio o hay un duplicado | `RN-01` … `RN-12`, `CONCURRENCIA` |
+| `405` / `415` | Método o tipo de contenido no permitidos | `METODO_NO_PERMITIDO`, `TIPO_NO_SOPORTADO` |
+| `500` | Error inesperado (nunca por una regla de negocio) | `ERROR_INTERNO` |
+
 ## Documentación de la API (Swagger)
 
 _Pendiente._ Estará en `http://localhost:8080/doc/swagger-ui.html`.
