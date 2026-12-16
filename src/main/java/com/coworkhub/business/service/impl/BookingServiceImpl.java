@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.coworkhub.business.dto.BookingFilter;
 import com.coworkhub.business.dto.BookingRequest;
 import com.coworkhub.business.dto.BookingResponse;
 import com.coworkhub.business.dto.BookingServiceRequest;
@@ -104,6 +105,72 @@ public class BookingServiceImpl implements BookingService {
         costCalculator.applyCosts(booking, usedHoursInMonth(member, start));
 
         return BookingMapper.toResponse(bookingRepository.save(booking));
+    }
+
+    @Override
+    public BookingResponse findById(Long id) {
+        return BookingMapper.toResponse(getBooking(id));
+    }
+
+    @Override
+    public List<BookingResponse> findAll(BookingFilter filter) {
+        List<Booking> bookings;
+        if (filter.byMember()) {
+            bookings = bookingRepository.findByMemberIdOrderByStartTimeDesc(filter.miembroId());
+        } else if (filter.byRoomAndDate()) {
+            LocalDateTime from = filter.fecha().atStartOfDay();
+            bookings = bookingRepository.findByRoomIdAndStartTimeGreaterThanEqualAndStartTimeLessThanOrderByStartTimeAsc(
+                    filter.salaId(), from, from.plusDays(1));
+        } else if (filter.byStatus()) {
+            bookings = bookingRepository.findByStatusOrderByStartTimeAsc(filter.estado());
+        } else {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Use un solo filtro: miembroId, salaId y fecha, o estado");
+        }
+        return bookings.stream().map(BookingMapper::toResponse).toList();
+    }
+
+    /**
+     * Si el servicio ya está en la reserva se suma la cantidad y se conserva el precio
+     * con el que se agregó la primera vez.
+     */
+    @Override
+    @Transactional
+    public BookingResponse addService(Long bookingId, BookingServiceRequest request) {
+        Booking booking = getBooking(bookingId);
+        requirePending(booking);
+        AdditionalService service = getService(request.servicioId());
+        booking.findItemByServiceId(service.getId()).ifPresentOrElse(
+                item -> item.setQuantity(item.getQuantity() + request.cantidad()),
+                () -> booking.addItem(new BookingItem(service, request.cantidad())));
+        costCalculator.recalculateServices(booking);
+        return BookingMapper.toResponse(bookingRepository.saveAndFlush(booking));
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse removeService(Long bookingId, Long serviceId) {
+        Booking booking = getBooking(bookingId);
+        requirePending(booking);
+        BookingItem item = booking.findItemByServiceId(serviceId)
+                .orElseThrow(() -> new ResourceNotFoundException("El servicio adicional de la reserva", serviceId));
+        booking.removeItem(item);
+        costCalculator.recalculateServices(booking);
+        return BookingMapper.toResponse(booking);
+    }
+
+    /** RN-10: los servicios de una reserva solo se cambian mientras está PENDING. */
+    private static void requirePending(Booking booking) {
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new BusinessRuleException(BusinessRule.RN_10,
+                    "Los servicios solo se pueden cambiar mientras la reserva está PENDING (estado actual: "
+                            + booking.getStatus() + ")");
+        }
+    }
+
+    private Booking getBooking(Long id) {
+        return bookingRepository.findWithDetailsById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("La reserva", id));
     }
 
     /** Si el mismo servicio viene repetido en la solicitud, se suman sus cantidades. */
