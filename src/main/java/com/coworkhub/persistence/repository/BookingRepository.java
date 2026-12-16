@@ -7,16 +7,27 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.coworkhub.persistence.entity.Booking;
 import com.coworkhub.persistence.entity.BookingStatus;
 
+import jakarta.persistence.LockModeType;
+
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     @EntityGraph(attributePaths = {"room", "room.location", "member", "items", "items.service"})
     Optional<Booking> findWithDetailsById(Long id);
+
+    /**
+     * Bloquea la reserva hasta que termine la transacción, para que dos cambios de estado
+     * simultáneos (por ejemplo confirmar y cancelar) no se pisen.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b join fetch b.room r join fetch r.location join fetch b.member where b.id = :id")
+    Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 
     @EntityGraph(attributePaths = {"room", "room.location", "member", "items", "items.service"})
     List<Booking> findByMemberIdOrderByStartTimeDesc(Long memberId);

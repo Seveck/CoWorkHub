@@ -17,12 +17,14 @@ import com.coworkhub.business.dto.BookingFilter;
 import com.coworkhub.business.dto.BookingRequest;
 import com.coworkhub.business.dto.BookingResponse;
 import com.coworkhub.business.dto.BookingServiceRequest;
+import com.coworkhub.business.dto.CancellationResponse;
 import com.coworkhub.business.exception.BusinessRule;
 import com.coworkhub.business.exception.BusinessRuleException;
 import com.coworkhub.business.exception.ResourceNotFoundException;
 import com.coworkhub.business.mapper.BookingMapper;
 import com.coworkhub.business.rules.BookingCostCalculator;
 import com.coworkhub.business.rules.BookingRulesValidator;
+import com.coworkhub.business.rules.BookingRulesValidator.CancellationPolicy;
 import com.coworkhub.business.service.BookingService;
 import com.coworkhub.persistence.entity.AdditionalService;
 import com.coworkhub.persistence.entity.Booking;
@@ -157,6 +159,46 @@ public class BookingServiceImpl implements BookingService {
         booking.removeItem(item);
         costCalculator.recalculateServices(booking);
         return BookingMapper.toResponse(booking);
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse confirm(Long id) {
+        Booking booking = lockBooking(id);
+        rules.validateTransition(booking, BookingStatus.CONFIRMED);
+        booking.setStatus(BookingStatus.CONFIRMED);
+        return BookingMapper.toResponse(booking);
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse complete(Long id) {
+        Booking booking = lockBooking(id);
+        rules.validateTransition(booking, BookingStatus.COMPLETED);
+        booking.setStatus(BookingStatus.COMPLETED);
+        return BookingMapper.toResponse(booking);
+    }
+
+    @Override
+    @Transactional
+    public CancellationResponse cancel(Long id) {
+        Booking booking = lockBooking(id);
+        rules.validateTransition(booking, BookingStatus.CANCELLED);
+        CancellationPolicy policy = rules.cancellationPolicy(booking);
+
+        booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancellationFee(policy.fee());
+        booking.setHoursReturned(policy.returnHours());
+
+        String detail = policy.returnHours()
+                ? "Cancelada con 24 h o más de anticipación: sin cargo y las horas vuelven al plan"
+                : "Cancelada con menos de 24 h de anticipación: se cobra el 50 % del costo de la sala";
+        return new CancellationResponse(booking.getId(), booking.getStatus(), policy.fee(), policy.returnHours(), detail);
+    }
+
+    private Booking lockBooking(Long id) {
+        return bookingRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("La reserva", id));
     }
 
     /** RN-10: los servicios de una reserva solo se cambian mientras está PENDING. */

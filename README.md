@@ -158,7 +158,7 @@ Base: `http://localhost:8080`
 | Planes | `GET/POST /api/planes`, `GET/PUT/DELETE /api/planes/{id}` |
 | Miembros | `GET /api/miembros?nombre=&estado=`, `POST /api/miembros`, `GET/PUT/DELETE /api/miembros/{id}`, `PATCH /api/miembros/{id}/suspender`, `PATCH /api/miembros/{id}/activar` |
 | Disponibilidad | `GET /api/disponibilidad?sedeId=&fecha=&horaInicio=&horaFin=` (opcionales: `capacidadMinima`, `equipamientoIds`) |
-| Reservas | `POST /api/reservas`, `GET /api/reservas/{id}`, `GET /api/reservas` con un filtro (`?miembroId=` · `?salaId=&fecha=` · `?estado=`), `POST /api/reservas/{id}/servicios`, `DELETE /api/reservas/{id}/servicios/{servicioId}` |
+| Reservas | `POST /api/reservas`, `GET /api/reservas/{id}`, `GET /api/reservas` con un filtro (`?miembroId=` · `?salaId=&fecha=` · `?estado=`), `POST /api/reservas/{id}/servicios`, `DELETE /api/reservas/{id}/servicios/{servicioId}`, `POST /api/reservas/{id}/confirmar`, `POST /api/reservas/{id}/completar`, `POST /api/reservas/{id}/cancelar` |
 
 Ejemplo:
 
@@ -173,6 +173,16 @@ Ejemplo de disponibilidad (salas de la sede 1 con proyector y videoconferencia, 
 ```bash
 curl "http://localhost:8080/api/disponibilidad?sedeId=1&fecha=2030-06-03&horaInicio=09:00&horaFin=11:00&capacidadMinima=4&equipamientoIds=1,3"
 ```
+
+### Cancelación (RN-08)
+
+| Anticipación | Resultado |
+|---|---|
+| 24 h o más | Sin cargo y las horas vuelven al plan |
+| Entre 24 h y 2 h | Se cobra el 50 % del costo de la sala |
+| Menos de 2 h, o ya empezó | No se puede cancelar (`409`) |
+
+Las reservas 14, 15 y 16 de `import.sql` empiezan unas 1,5 h, 5 h y 30 h después de arrancar la aplicación, para probar los tres casos.
 
 ## Documentación de la API (Swagger)
 

@@ -6,6 +6,7 @@ import com.coworkhub.business.dto.BookingFilter;
 import com.coworkhub.business.dto.BookingRequest;
 import com.coworkhub.business.dto.BookingResponse;
 import com.coworkhub.business.dto.BookingServiceRequest;
+import com.coworkhub.business.dto.CancellationResponse;
 
 /**
  * Gestión de reservas.
@@ -23,6 +24,15 @@ public interface BookingService {
 
     /** Agrega un servicio a una reserva PENDING y recalcula su costo (RF-06, RN-10). */
     BookingResponse addService(Long bookingId, BookingServiceRequest request);
+
+    /** Confirma una reserva PENDING (RF-07). */
+    BookingResponse confirm(Long id);
+
+    /** Marca como completada una reserva CONFIRMED (RF-09). */
+    BookingResponse complete(Long id);
+
+    /** Cancela una reserva aplicando RN-08 y devuelve el cargo (RF-08). */
+    CancellationResponse cancel(Long id);
 
     /** Quita un servicio de una reserva PENDING y recalcula su costo (RF-06, RN-10). */
     BookingResponse removeService(Long bookingId, Long serviceId);

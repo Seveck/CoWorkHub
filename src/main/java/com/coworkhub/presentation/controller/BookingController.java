@@ -19,6 +19,7 @@ import com.coworkhub.business.dto.BookingFilter;
 import com.coworkhub.business.dto.BookingRequest;
 import com.coworkhub.business.dto.BookingResponse;
 import com.coworkhub.business.dto.BookingServiceRequest;
+import com.coworkhub.business.dto.CancellationResponse;
 import com.coworkhub.business.service.BookingService;
 import com.coworkhub.persistence.entity.BookingStatus;
 
@@ -55,6 +56,21 @@ public class BookingController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
             @RequestParam(required = false) BookingStatus estado) {
         return bookingService.findAll(new BookingFilter(miembroId, salaId, fecha, estado));
+    }
+
+    @PostMapping("/{id}/confirmar")
+    public BookingResponse confirm(@PathVariable Long id) {
+        return bookingService.confirm(id);
+    }
+
+    @PostMapping("/{id}/completar")
+    public BookingResponse complete(@PathVariable Long id) {
+        return bookingService.complete(id);
+    }
+
+    @PostMapping("/{id}/cancelar")
+    public CancellationResponse cancel(@PathVariable Long id) {
+        return bookingService.cancel(id);
     }
 
     @PostMapping("/{id}/servicios")

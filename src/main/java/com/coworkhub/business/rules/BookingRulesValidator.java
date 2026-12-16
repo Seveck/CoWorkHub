@@ -1,5 +1,7 @@
 package com.coworkhub.business.rules;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -9,6 +11,8 @@ import org.springframework.stereotype.Component;
 import com.coworkhub.business.exception.BusinessRule;
 import com.coworkhub.business.exception.BusinessRuleException;
 import com.coworkhub.config.BookingRulesConfig;
+import com.coworkhub.persistence.entity.Booking;
+import com.coworkhub.persistence.entity.BookingStatus;
 import com.coworkhub.persistence.entity.Location;
 import com.coworkhub.persistence.entity.Member;
 import com.coworkhub.persistence.entity.Room;
@@ -77,6 +81,43 @@ public class BookingRulesValidator {
             throw new BusinessRuleException(BusinessRule.RN_04, "La sala '" + room.getName()
                     + "' admite como máximo " + room.getCapacity() + " personas");
         }
+    }
+
+    /** RN-09: solo se permiten las transiciones de estado definidas. */
+    public void validateTransition(Booking booking, BookingStatus next) {
+        if (!booking.getStatus().canTransitionTo(next)) {
+            throw new BusinessRuleException(BusinessRule.RN_09, "No se puede pasar una reserva de "
+                    + booking.getStatus() + " a " + next);
+        }
+    }
+
+    /**
+     * RN-08: decide el resultado de una cancelación según la anticipación.
+     * <ul>
+     *   <li>24 h o más: sin cargo y se devuelven las horas.</li>
+     *   <li>Entre 24 h y 2 h: se cobra el 50 % del costo de la sala.</li>
+     *   <li>Menos de 2 h, o si ya empezó: no se puede cancelar.</li>
+     * </ul>
+     */
+    public CancellationPolicy cancellationPolicy(Booking booking) {
+        LocalDateTime now = now();
+        if (!now.isBefore(booking.getStartTime())) {
+            throw new BusinessRuleException(BusinessRule.RN_08, "La reserva ya empezó y no se puede cancelar");
+        }
+        Duration advance = Duration.between(now, booking.getStartTime());
+        if (advance.compareTo(config.minCancellationWindow()) < 0) {
+            throw new BusinessRuleException(BusinessRule.RN_08, "La reserva no se puede cancelar con menos de "
+                    + config.minCancellationWindow().toHours() + " h de anticipación");
+        }
+        if (advance.compareTo(config.freeCancellationWindow()) >= 0) {
+            return new CancellationPolicy(BigDecimal.ZERO.setScale(2), true);
+        }
+        BigDecimal fee = booking.getRoomCost().multiply(config.cancellationFeeRate()).setScale(2, RoundingMode.HALF_UP);
+        return new CancellationPolicy(fee, false);
+    }
+
+    /** Resultado de aplicar RN-08: el cargo y si las horas vuelven al plan. */
+    public record CancellationPolicy(BigDecimal fee, boolean returnHours) {
     }
 
     /** RN-05: solo reserva un miembro ACTIVE. */
