@@ -1,8 +1,10 @@
 package com.coworkhub.presentation.controller;
 
 import java.net.URI;
+import java.time.YearMonth;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,9 +17,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.coworkhub.business.dto.ConsumptionResponse;
 import com.coworkhub.business.dto.MemberCreateRequest;
 import com.coworkhub.business.dto.MemberResponse;
 import com.coworkhub.business.dto.MemberUpdateRequest;
+import com.coworkhub.business.service.ConsumptionService;
 import com.coworkhub.business.service.MemberService;
 import com.coworkhub.persistence.entity.MemberStatus;
 
@@ -28,9 +32,11 @@ import jakarta.validation.Valid;
 public class MemberController {
 
     private final MemberService memberService;
+    private final ConsumptionService consumptionService;
 
-    public MemberController(MemberService memberService) {
+    public MemberController(MemberService memberService, ConsumptionService consumptionService) {
         this.memberService = memberService;
+        this.consumptionService = consumptionService;
     }
 
     @GetMapping
@@ -63,6 +69,14 @@ public class MemberController {
     @PatchMapping("/{id}/activar")
     public MemberResponse activate(@PathVariable Long id) {
         return memberService.activate(id);
+    }
+
+    /** Consumo del mes indicado (yyyy-MM); sin mes, el mes actual. */
+    @GetMapping("/{id}/consumo")
+    public ConsumptionResponse consumption(@PathVariable Long id,
+                                           @RequestParam(name = "mes", required = false)
+                                           @DateTimeFormat(pattern = "yyyy-MM") YearMonth mes) {
+        return consumptionService.monthlyConsumption(id, mes);
     }
 
     @DeleteMapping("/{id}")
