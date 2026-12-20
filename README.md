@@ -72,6 +72,23 @@ En Windows (PowerShell o CMD) escríbelo en una sola línea, sin las `\`. La pri
 
 Si el puerto `3306` ya está ocupado, usa `-p 3307:3306` y define `DB_URL` con ese puerto (ver variables de entorno).
 
+### Esquema y datos con `migration.sql`
+
+No hace falta para ejecutar la aplicación: al arrancar, Hibernate crea las tablas y carga `import.sql`. Si quieres
+crear el esquema y los datos de prueba directamente en MySQL (por ejemplo, para revisarlos sin el backend), usa
+`src/main/resources/migration.sql`. Borra y vuelve a crear las 10 tablas, con los mismos datos de `import.sql`:
+
+```bash
+# MySQL instalado
+mysql -u coworkhub -p < src/main/resources/migration.sql
+
+# Docker
+docker exec -i coworkhub-mysql mysql -u coworkhub -pcoworkhub < src/main/resources/migration.sql
+```
+
+Las fechas de las reservas se calculan con `NOW()` y `CURDATE()`. Por eso, el script fija la zona horaria de la
+sesión en `-05:00` (Colombia): MySQL en Docker usa UTC. Si el backend corre en otra zona, cambia esa línea.
+
 ## Instalación
 
 ```bash
@@ -129,7 +146,7 @@ backend. Se sirve con cualquier servidor estático; por ejemplo, con Python:
 python3 -m http.server 5500 -d frontend
 ```
 
-Abrir http://localhost:5500 e iniciar sesión con un usuario de prueba. También sirve la extensión
+Abre http://localhost:5500 e inicia sesión con un usuario de prueba. También sirve la extensión
 *Live Server* de VS Code, que usa el mismo puerto 5500.
 
 * La dirección del backend está en `frontend/js/config.js` (`http://localhost:8080`).
@@ -294,6 +311,40 @@ que quieras conservar.
 
 Resultado actual: 41 pruebas, todas correctas.
 
+## Colección de Postman
+
+`docs/postman/CoWorkHub.postman_collection.json` tiene 73 solicitudes con sus pruebas (*tests*), en cinco carpetas:
+
+| Carpeta | Contenido |
+|---|---|
+| `0 · Autenticación` | Inicia sesión con los cuatro usuarios y guarda sus tokens en variables de la colección |
+| `1 · Escenarios de aceptación` | Los 14 escenarios de la especificación, cada uno con el código HTTP y el `codigo` de error esperados |
+| `2 · Catálogos` | Listar, consultar, crear, actualizar y eliminar cada catálogo, y el `403` de un `MEMBER` que intenta crear |
+| `3 · Miembros` | Registro, actualización, suspensión, reactivación, consumo y eliminación |
+| `4 · Disponibilidad y reservas` | Disponibilidad, reserva de un miembro, servicios, confirmación, consultas y cancelación |
+
+Para usarla:
+
+1. Reinicia el backend, para tener los datos de `import.sql` recién cargados.
+2. En Postman: *Import* → el archivo de la colección.
+3. Ejecuta la carpeta `0 · Autenticación` y después las demás, en orden (*Run collection*).
+
+La variable `baseUrl` vale `http://localhost:8080`. Los escenarios 5, 6 y 7 cancelan las reservas 14, 15 y 16 de
+`import.sql`, que empiezan unas 1,5 h, 5 h y 30 h después del arranque. Por eso conviene correrlos poco después de
+iniciar el backend.
+
+El escenario 13 (solicitudes simultáneas) se comprueba mejor con `curl`, que envía 10 solicitudes a la vez:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" \
+  -d '{"usuario":"recepcion","contrasena":"recepcion123"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+seq 10 | xargs -P 10 -I{} curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8080/api/reservas \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"salaId":1,"miembroId":3,"inicio":"2030-07-01T10:00:00","fin":"2030-07-01T12:00:00","asistentes":2}' | sort | uniq -c
+#       1 201
+#       9 409
+```
+
 ## Documentación de la API (Swagger)
 
 Con el backend en ejecución:
@@ -329,6 +380,16 @@ curl -s http://localhost:8080/v3/api-docs | python3 -m json.tool --indent 2 --no
 ## Estructura del proyecto
 
 ```
+docs
+├── openapi.json    Especificación OpenAPI exportada
+├── postman/        Colección de Postman con los 14 escenarios
+└── evidencias/     Capturas de Swagger UI y del frontend
+
+src/main/resources
+├── application.properties
+├── import.sql      Datos de prueba que carga Hibernate al arrancar
+└── migration.sql   Esquema completo y los mismos datos, para ejecutar directamente en MySQL
+
 frontend
 ├── index.html      Pantalla de inicio de sesión y estructura de la aplicación
 ├── css/            Estilos
@@ -344,4 +405,40 @@ src/main/java/com/coworkhub
 
 ## Evidencias de funcionamiento
 
-_Pendiente._
+### Pruebas automatizadas
+
+Resumen de la salida de `./mvnw test`:
+
+```
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.coworkhub.CoworkhubApplicationTests
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0 -- in com.coworkhub.acceptance.AcceptanceScenariosTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 -- in com.coworkhub.business.rules.BookingCostCalculatorTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0 -- in com.coworkhub.business.rules.BookingRulesValidatorTest
+[INFO] Tests run: 41, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+### Colección de Postman y escenario 13
+
+Con la base recién cargada, las 73 solicitudes de la colección pasan sus pruebas, incluidos los 14 escenarios de
+aceptación. Con 10 solicitudes simultáneas para la misma sala y horario, solo una crea la reserva:
+
+```
+      1 201
+      9 409
+```
+
+### Swagger UI
+
+![Swagger UI con los grupos, la descripción de la API y el botón Authorize](docs/evidencias/01-swagger-ui.png)
+
+### Frontend
+
+| | |
+|---|---|
+| ![Inicio de sesión](docs/evidencias/02-login.png) Inicio de sesión | ![Reservas del miembro](docs/evidencias/03-mis-reservas-miembro.png) Un `MEMBER` ve solo sus reservas |
+| ![Disponibilidad](docs/evidencias/04-disponibilidad.png) Salas libres de una sede | ![Nueva reserva](docs/evidencias/05-nueva-reserva.png) Reserva con servicios adicionales |
+| ![Reserva creada](docs/evidencias/06-reserva-creada.png) Costo calculado con las horas del plan | ![Consumo](docs/evidencias/07-mi-consumo.png) Consumo mensual del miembro |
+| ![Detalle](docs/evidencias/08-detalle-reserva.png) Detalle con servicios (reserva `PENDING`) | ![Reservas de recepción](docs/evidencias/09-reservas-recepcion.png) Recepción: filtros y cambios de estado |
+| ![Miembros](docs/evidencias/10-miembros.png) Gestión de miembros | ![Editar sala](docs/evidencias/11-editar-sala-admin.png) El `ADMIN` edita los catálogos |
+| ![Error de regla de negocio](docs/evidencias/12-error-regla-negocio.png) Error `RN-12` mostrado con su código | |
