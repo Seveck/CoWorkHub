@@ -91,7 +91,7 @@ Todas tienen un valor por defecto en `src/main/resources/application.properties`
 | `DB_USERNAME` | `coworkhub` | Usuario de MySQL |
 | `DB_PASSWORD` | `coworkhub` | Contraseña de MySQL |
 | `CORS_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Orígenes del frontend que pueden llamar a la API |
-| `JWT_SECRET` | Un secreto de desarrollo | Clave para firmar los JWT (HS256, al menos 32 caracteres). **Defínala siempre fuera de desarrollo** |
+| `JWT_SECRET` | Un secreto de desarrollo | Clave para firmar los JWT (HS256, al menos 32 caracteres). **Defínela siempre fuera de desarrollo** |
 
 Ejemplo con MySQL en el puerto 3307:
 
@@ -134,7 +134,7 @@ Abrir http://localhost:5500 e iniciar sesión con un usuario de prueba. También
 
 * La dirección del backend está en `frontend/js/config.js` (`http://localhost:8080`).
 * El backend acepta solicitudes de `http://localhost:5500` y `http://127.0.0.1:5500` (CORS). Si el frontend se
-  sirve desde otro origen, defina `CORS_ORIGINS` (orígenes separados por coma) antes de arrancar el backend.
+  sirve desde otro origen, define `CORS_ORIGINS` (orígenes separados por coma) antes de arrancar el backend.
 
 Qué se puede hacer según el rol:
 
@@ -275,6 +275,25 @@ Todo error responde con el mismo cuerpo. `codigo` es la regla de negocio violada
 | `405` / `415` | Método o tipo de contenido no permitidos | `METODO_NO_PERMITIDO`, `TIPO_NO_SOPORTADO` |
 | `500` | Error inesperado (nunca por una regla de negocio) | `ERROR_INTERNO` |
 
+## Pruebas automatizadas
+
+```bash
+./mvnw test
+```
+
+Necesitan MySQL en ejecución: las pruebas de aceptación levantan la aplicación completa en un puerto libre y,
+como al arrancar, recrean las tablas y cargan `import.sql`. No las ejecutes mientras usas la aplicación con datos
+que quieras conservar.
+
+| Clase | Qué prueba |
+|---|---|
+| `BookingRulesValidatorTest` | RN-02 a RN-06, RN-08 y RN-09 con un `Clock` fijo (lunes 3 de junio de 2030, 10:00): duración, horario y anticipación, sala, miembro, límite del plan, política de cancelación en sus bordes (24 h, 2 h) y transiciones de estado |
+| `BookingCostCalculatorTest` | RN-07: horas incluidas que quedan en el mes, descuento sobre el excedente, servicios y horas devueltas al cancelar |
+| `AcceptanceScenariosTest` | Los 14 escenarios de aceptación por HTTP, con JWT y MySQL; el 13 envía 10 solicitudes simultáneas y comprueba que solo una se crea |
+| `CoworkhubApplicationTests` | Que el contexto de Spring arranca |
+
+Resultado actual: 41 pruebas, todas correctas.
+
 ## Documentación de la API (Swagger)
 
 Con el backend en ejecución:
@@ -296,8 +315,8 @@ En Swagger UI, el selector de la esquina superior derecha cambia de grupo:
 
 Cada operación tiene descripción, un ejemplo del cuerpo de la solicitud y sus respuestas de error con
 ejemplos del cuerpo `{error, codigo, timestamp}` (por ejemplo, los `409` de crear una reserva muestran
-un ejemplo por cada regla de RN-01 a RN-06). Para probar los endpoints protegidos: ejecute
-`POST /auth/login` (sección *Autenticación*), copie el `token` de la respuesta y péguelo en el botón **Authorize**
+un ejemplo por cada regla de RN-01 a RN-06). Para probar los endpoints protegidos: ejecuta
+`POST /auth/login` (sección *Autenticación*), copia el `token` de la respuesta y pégalo en el botón **Authorize**
 (sin el prefijo `Bearer`). Sin token, los endpoints responden `401`.
 
 La especificación exportada está en [`docs/openapi.json`](docs/openapi.json); se puede importar en
