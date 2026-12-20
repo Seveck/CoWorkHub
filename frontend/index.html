@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CoWorkHub</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%232f6f62%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22%3EC%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <section id="login-view" class="login" hidden>
+    <form id="login-form" class="login-card">
+      <h1>CoWorkHub</h1>
+      <p class="hint">Gestión de la red de coworking</p>
+      <label class="field"><span>Usuario</span><input name="usuario" autocomplete="username" required autofocus></label>
+      <label class="field"><span>Contraseña</span><input name="contrasena" type="password" autocomplete="current-password" required></label>
+      <button class="btn" type="submit">Iniciar sesión</button>
+      <p class="hint small">Usuarios de prueba: admin / admin123 · recepcion / recepcion123 · ana / ana123 · carlos / carlos123</p>
+    </form>
+  </section>
+
+  <div id="app-view" class="layout" hidden>
+    <aside class="sidebar">
+      <div class="brand">CoWorkHub</div>
+      <nav id="menu"></nav>
+      <div class="session">
+        <div id="user-info"></div>
+        <button id="logout" class="btn btn-ghost btn-sm" type="button">Cerrar sesión</button>
+      </div>
+    </aside>
+    <main id="content" class="content"></main>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

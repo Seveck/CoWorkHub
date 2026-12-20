@@ -90,6 +90,7 @@ Todas tienen un valor por defecto en `src/main/resources/application.properties`
 | `DB_URL` | `jdbc:mysql://localhost:3306/coworkhub?...` | URL de conexión a MySQL |
 | `DB_USERNAME` | `coworkhub` | Usuario de MySQL |
 | `DB_PASSWORD` | `coworkhub` | Contraseña de MySQL |
+| `CORS_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Orígenes del frontend que pueden llamar a la API |
 | `JWT_SECRET` | Un secreto de desarrollo | Clave para firmar los JWT (HS256, al menos 32 caracteres). **Defínala siempre fuera de desarrollo** |
 
 Ejemplo con MySQL en el puerto 3307:
@@ -121,7 +122,31 @@ Cada arranque borra las tablas, las vuelve a crear y carga los datos de prueba d
 
 ### Frontend
 
-_Pendiente._
+El frontend (HTML, CSS y JavaScript sin dependencias) está en la carpeta `frontend/` y consume la API del
+backend. Se sirve con cualquier servidor estático; por ejemplo, con Python:
+
+```bash
+python3 -m http.server 5500 -d frontend
+```
+
+Abrir http://localhost:5500 e iniciar sesión con un usuario de prueba. También sirve la extensión
+*Live Server* de VS Code, que usa el mismo puerto 5500.
+
+* La dirección del backend está en `frontend/js/config.js` (`http://localhost:8080`).
+* El backend acepta solicitudes de `http://localhost:5500` y `http://127.0.0.1:5500` (CORS). Si el frontend se
+  sirve desde otro origen, defina `CORS_ORIGINS` (orígenes separados por coma) antes de arrancar el backend.
+
+Qué se puede hacer según el rol:
+
+| Rol | Pantallas |
+|---|---|
+| `ADMIN` | Reservas (filtros, confirmar, completar, cancelar, servicios), disponibilidad, miembros, y alta, edición y baja de catálogos |
+| `RECEPTIONIST` | Lo mismo que `ADMIN`, pero los catálogos solo se consultan |
+| `MEMBER` | Mis reservas (crear, ver detalle, cambiar servicios, cancelar), disponibilidad con botón *Reservar*, mi consumo y catálogos de solo lectura |
+
+El token se guarda en `sessionStorage` y se envía en cada solicitud. Si vence o no es válido, la aplicación
+vuelve a la pantalla de inicio de sesión. Los errores de la API se muestran con su mensaje y su código
+(por ejemplo, `RN-01`).
 
 ## Datos de prueba
 
@@ -285,6 +310,11 @@ curl -s http://localhost:8080/v3/api-docs | python3 -m json.tool --indent 2 --no
 ## Estructura del proyecto
 
 ```
+frontend
+├── index.html      Pantalla de inicio de sesión y estructura de la aplicación
+├── css/            Estilos
+└── js/             config.js (URL del backend), api.js (cliente con JWT), ui.js y views/ (una vista por sección)
+
 src/main/java/com/coworkhub
 ├── config          Beans de configuración (Clock, PasswordEncoder, reglas, OpenAPI, seguridad)
 ├── presentation    Controladores REST, manejo de errores y referencias de documentación
