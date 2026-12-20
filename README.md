@@ -21,6 +21,7 @@ El sistema evita las reservas duplicadas, controla las horas que consume cada mi
 | Maven | Wrapper incluido (`./mvnw`) |
 | MySQL | 8.4 |
 | Hibernate | 7 |
+| springdoc-openapi | 3.3.0 (Swagger UI y OpenAPI 3.1) |
 | Docker | Opcional, para la base de datos |
 
 ## Requisitos previos
@@ -151,6 +152,7 @@ Base: `http://localhost:8080`
 | Recurso | Endpoints |
 |---|---|
 | Salud | `GET /actuator/health` |
+| Documentación | `GET /doc/swagger-ui.html`, `GET /v3/api-docs` |
 | Sedes | `GET/POST /api/sedes`, `GET/PUT/DELETE /api/sedes/{id}` |
 | Equipamiento | `GET/POST /api/equipamientos`, `GET/PUT/DELETE /api/equipamientos/{id}` |
 | Salas | `GET/POST /api/salas` (`GET` acepta `?sedeId=`), `GET/PUT/DELETE /api/salas/{id}` |
@@ -206,14 +208,41 @@ Todo error responde con el mismo cuerpo. `codigo` es la regla de negocio violada
 
 ## Documentación de la API (Swagger)
 
-_Pendiente._ Estará en `http://localhost:8080/doc/swagger-ui.html`.
+Con el backend en ejecución:
+
+| Recurso | Dirección |
+|---|---|
+| Swagger UI | http://localhost:8080/doc/swagger-ui.html |
+| OpenAPI (JSON, todos los endpoints) | http://localhost:8080/v3/api-docs |
+| OpenAPI de un grupo | `http://localhost:8080/v3/api-docs/{grupo}` |
+
+En Swagger UI, el selector de la esquina superior derecha cambia de grupo:
+
+| Grupo | Endpoints |
+|---|---|
+| `todos` | Todos los endpoints (se abre por defecto) |
+| `catalogo` | Sedes, salas, equipamiento, servicios adicionales y planes |
+| `miembros` | Miembros y consumo mensual |
+| `reservas` | Disponibilidad y reservas |
+
+Cada operación tiene descripción, un ejemplo del cuerpo de la solicitud y sus respuestas de error con
+ejemplos del cuerpo `{error, codigo, timestamp}` (por ejemplo, los `409` de crear una reserva muestran
+un ejemplo por cada regla de RN-01 a RN-06). El botón **Authorize** permite ingresar las credenciales de
+un usuario de prueba.
+
+La especificación exportada está en [`docs/openapi.json`](docs/openapi.json); se puede importar en
+Postman o Insomnia. Para regenerarla con la aplicación en ejecución:
+
+```bash
+curl -s http://localhost:8080/v3/api-docs | python3 -m json.tool --indent 2 --no-ensure-ascii > docs/openapi.json
+```
 
 ## Estructura del proyecto
 
 ```
 src/main/java/com/coworkhub
-├── config          Beans de configuración (Clock, PasswordEncoder, reglas)
-├── presentation    Controladores REST
+├── config          Beans de configuración (Clock, PasswordEncoder, reglas, OpenAPI)
+├── presentation    Controladores REST, manejo de errores y referencias de documentación
 ├── business        Servicios (interfaz + implementación), DTO, mappers y excepciones
 └── persistence     Entidades JPA y repositorios
 ```

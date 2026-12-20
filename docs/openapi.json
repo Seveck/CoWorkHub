@@ -1,0 +1,2942 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "description": "API REST de la red de coworking CoWorkHub: sedes, salas, equipamiento, servicios adicionales, planes de membresía, miembros, disponibilidad y reservas.\n\nTodas las respuestas de error usan el mismo cuerpo `{error, codigo, timestamp}`. El código es la regla de negocio violada (`RN-01` a `RN-12`) o el tipo de error (`VALIDACION`, `SOLICITUD_INVALIDA`, `NO_ENCONTRADO`, ...).\n\nLas fechas y horas de las reservas son locales de la sede (`yyyy-MM-ddTHH:mm:ss`).",
+    "title": "CoWorkHub API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "description": "Generated server url",
+      "url": "http://localhost:8080"
+    }
+  ],
+  "security": [
+    {
+      "basicAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "description": "Sedes de la red de coworking y su horario de atención (RF-01).",
+      "name": "Sedes"
+    },
+    {
+      "description": "Salas, oficinas privadas y escritorios de cada sede, con su capacidad, tarifa y equipamiento (RF-01).",
+      "name": "Salas"
+    },
+    {
+      "description": "Catálogo de equipamiento que se puede asignar a las salas (RF-01).",
+      "name": "Equipamiento"
+    },
+    {
+      "description": "Servicios que se pueden agregar a una reserva, con su precio unitario (RF-01).",
+      "name": "Servicios adicionales"
+    },
+    {
+      "description": "Planes de membresía: horas incluidas por mes, descuento sobre las horas excedentes y máximo de reservas activas (RF-01).",
+      "name": "Planes"
+    },
+    {
+      "description": "Miembros de la red, su usuario de acceso, su plan y su consumo mensual (RF-02, RF-10).",
+      "name": "Miembros"
+    },
+    {
+      "description": "Salas libres de una sede en una fecha y un rango horario (RF-03).",
+      "name": "Disponibilidad"
+    },
+    {
+      "description": "Reservas de salas: creación con cálculo de costo, consultas, servicios adicionales y cambios de estado (RF-04 a RF-09).",
+      "name": "Reservas"
+    }
+  ],
+  "paths": {
+    "/api/disponibilidad": {
+      "get": {
+        "description": "Devuelve las salas activas de la sede que no tienen reservas PENDING o CONFIRMED que se crucen con el rango. Una reserva que termina a la hora de inicio no se cruza. Se puede exigir una capacidad mínima y que la sala tenga todo el equipamiento indicado.",
+        "operationId": "findAvailable",
+        "parameters": [
+          {
+            "description": "Id de la sede",
+            "example": 1,
+            "in": "query",
+            "name": "sedeId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "description": "Fecha (yyyy-MM-dd)",
+            "example": "2030-06-03",
+            "in": "query",
+            "name": "fecha",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "Hora de inicio (HH:mm)",
+            "in": "query",
+            "name": "horaInicio",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "09:00"
+            }
+          },
+          {
+            "description": "Hora de fin (HH:mm)",
+            "in": "query",
+            "name": "horaFin",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "11:00"
+            }
+          },
+          {
+            "description": "Capacidad mínima de la sala",
+            "example": 4,
+            "in": "query",
+            "name": "capacidadMinima",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Ids del equipamiento que la sala debe tener (todos)",
+            "example": "1,3",
+            "in": "query",
+            "name": "equipamientoIds",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoomResponse"
+                  }
+                }
+              }
+            },
+            "description": "Salas libres, ordenadas por nombre"
+          },
+          "400": {
+            "$ref": "#/components/responses/ParametroInvalido"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/FueraDeHorario"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Consultar salas disponibles",
+        "tags": [
+          "Disponibilidad"
+        ]
+      }
+    },
+    "/api/equipamientos": {
+      "get": {
+        "description": "Devuelve los equipamientos ordenados por nombre.",
+        "operationId": "findAll_6",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EquipmentResponse"
+                  }
+                }
+              }
+            },
+            "description": "Lista de equipamientos"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Listar equipamientos",
+        "tags": [
+          "Equipamiento"
+        ]
+      },
+      "post": {
+        "operationId": "create_6",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "equipamiento": {
+                  "description": "equipamiento",
+                  "value": {
+                    "nombre": "Parlantes"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EquipmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipmentResponse"
+                }
+              }
+            },
+            "description": "Equipamiento creado"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Crear un equipamiento",
+        "tags": [
+          "Equipamiento"
+        ]
+      }
+    },
+    "/api/equipamientos/{id}": {
+      "delete": {
+        "description": "No se puede eliminar si lo usa al menos una sala (RN-12).",
+        "operationId": "delete_5",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Equipamiento eliminado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnUso"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Eliminar un equipamiento",
+        "tags": [
+          "Equipamiento"
+        ]
+      },
+      "get": {
+        "operationId": "findById_5",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipmentResponse"
+                }
+              }
+            },
+            "description": "Equipamiento encontrado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Consultar un equipamiento por id",
+        "tags": [
+          "Equipamiento"
+        ]
+      },
+      "put": {
+        "description": "Reemplaza todos los datos del equipamiento.",
+        "operationId": "update_5",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "equipamiento": {
+                  "description": "equipamiento",
+                  "value": {
+                    "nombre": "Parlantes"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EquipmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipmentResponse"
+                }
+              }
+            },
+            "description": "Equipamiento actualizado"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Actualizar un equipamiento",
+        "tags": [
+          "Equipamiento"
+        ]
+      }
+    },
+    "/api/miembros": {
+      "get": {
+        "description": "Devuelve los miembros ordenados por nombre. Se puede filtrar por parte del nombre (sin distinguir mayúsculas) y por estado.",
+        "operationId": "findAll_5",
+        "parameters": [
+          {
+            "description": "Parte del nombre completo",
+            "example": "gómez",
+            "in": "query",
+            "name": "nombre",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Estado del miembro",
+            "example": "SUSPENDED",
+            "in": "query",
+            "name": "estado",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberResponse"
+                  }
+                }
+              }
+            },
+            "description": "Lista de miembros"
+          },
+          "400": {
+            "$ref": "#/components/responses/ParametroInvalido"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Listar miembros",
+        "tags": [
+          "Miembros"
+        ]
+      },
+      "post": {
+        "description": "Crea el miembro en estado ACTIVE junto con su usuario de rol MEMBER. La contraseña se guarda cifrada con BCrypt.",
+        "operationId": "create_5",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "miembro": {
+                  "description": "miembro",
+                  "value": {
+                    "documento": "1098765432",
+                    "nombreCompleto": "Valentina Rojas",
+                    "email": "valentina.rojas@example.com",
+                    "planId": 2,
+                    "usuario": "valentina",
+                    "contrasena": "valentina123"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MemberCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description": "Miembro registrado"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Registrar un miembro",
+        "tags": [
+          "Miembros"
+        ]
+      }
+    },
+    "/api/miembros/{id}": {
+      "delete": {
+        "description": "Elimina también su usuario. No se puede eliminar si tiene reservas (RN-12); en ese caso se recomienda suspenderlo.",
+        "operationId": "delete_4",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Miembro eliminado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnUso"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Eliminar un miembro",
+        "tags": [
+          "Miembros"
+        ]
+      },
+      "get": {
+        "operationId": "findById_4",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description": "Miembro encontrado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Consultar un miembro por id",
+        "tags": [
+          "Miembros"
+        ]
+      },
+      "put": {
+        "description": "Cambia el nombre, el email y el plan. El documento y el usuario no se modifican.",
+        "operationId": "update_4",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "miembro": {
+                  "description": "miembro",
+                  "value": {
+                    "nombreCompleto": "Valentina Rojas Díaz",
+                    "email": "valentina.rojas@example.com",
+                    "planId": 3
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MemberUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description": "Miembro actualizado"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Actualizar un miembro",
+        "tags": [
+          "Miembros"
+        ]
+      }
+    },
+    "/api/miembros/{id}/activar": {
+      "patch": {
+        "operationId": "activate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description": "Miembro activo"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Reactivar un miembro",
+        "tags": [
+          "Miembros"
+        ]
+      }
+    },
+    "/api/miembros/{id}/consumo": {
+      "get": {
+        "description": "Horas incluidas en el plan, usadas, restantes y excedentes en el mes indicado. Sin mes, usa el mes actual. Las reservas canceladas cuyas horas se devolvieron no cuentan.",
+        "operationId": "consumption",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "description": "Mes en formato yyyy-MM",
+            "in": "query",
+            "name": "mes",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "2026-12",
+              "pattern": "^\\d{4}-\\d{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumptionResponse"
+                }
+              }
+            },
+            "description": "Consumo del mes"
+          },
+          "400": {
+            "$ref": "#/components/responses/ParametroInvalido"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Consumo mensual del miembro",
+        "tags": [
+          "Miembros"
+        ]
+      }
+    },
+    "/api/miembros/{id}/suspender": {
+      "patch": {
+        "description": "Un miembro suspendido no puede hacer reservas nuevas (RN-05).",
+        "operationId": "suspend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description": "Miembro suspendido"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Suspender un miembro",
+        "tags": [
+          "Miembros"
+        ]
+      }
+    },
+    "/api/planes": {
+      "get": {
+        "description": "Devuelve los planes ordenados por nombre.",
+        "operationId": "findAll_4",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MembershipPlanResponse"
+                  }
+                }
+              }
+            },
+            "description": "Lista de planes"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Listar planes",
+        "tags": [
+          "Planes"
+        ]
+      },
+      "post": {
+        "operationId": "create_4",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "plan": {
+                  "description": "plan",
+                  "value": {
+                    "nombre": "Estudiante",
+                    "horasIncluidasMes": 5,
+                    "descuentoExcedente": 15,
+                    "maxReservasActivas": 2
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MembershipPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipPlanResponse"
+                }
+              }
+            },
+            "description": "Plan creado"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Crear un plan",
+        "tags": [
+          "Planes"
+        ]
+      }
+    },
+    "/api/planes/{id}": {
+      "delete": {
+        "description": "No se puede eliminar si tiene miembros (RN-12).",
+        "operationId": "delete_3",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plan eliminado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnUso"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Eliminar un plan",
+        "tags": [
+          "Planes"
+        ]
+      },
+      "get": {
+        "operationId": "findById_3",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipPlanResponse"
+                }
+              }
+            },
+            "description": "Plan encontrado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Consultar un plan por id",
+        "tags": [
+          "Planes"
+        ]
+      },
+      "put": {
+        "description": "Reemplaza todos los datos del plan.",
+        "operationId": "update_3",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "plan": {
+                  "description": "plan",
+                  "value": {
+                    "nombre": "Estudiante",
+                    "horasIncluidasMes": 5,
+                    "descuentoExcedente": 15,
+                    "maxReservasActivas": 2
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MembershipPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipPlanResponse"
+                }
+              }
+            },
+            "description": "Plan actualizado"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Actualizar un plan",
+        "tags": [
+          "Planes"
+        ]
+      }
+    },
+    "/api/reservas": {
+      "get": {
+        "description": "Usa exactamente uno de estos filtros: `miembroId` (más recientes primero), `salaId` junto con `fecha` (las de ese día) o `estado`.",
+        "operationId": "findAll_3",
+        "parameters": [
+          {
+            "description": "Reservas de un miembro",
+            "example": 1,
+            "in": "query",
+            "name": "miembroId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "description": "Reservas de una sala (requiere fecha)",
+            "example": 1,
+            "in": "query",
+            "name": "salaId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "description": "Día de las reservas de la sala (yyyy-MM-dd)",
+            "example": "2030-06-03",
+            "in": "query",
+            "name": "fecha",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "Reservas en un estado",
+            "example": "PENDING",
+            "in": "query",
+            "name": "estado",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "CONFIRMED",
+                "COMPLETED",
+                "CANCELLED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingResponse"
+                  }
+                }
+              }
+            },
+            "description": "Reservas que cumplen el filtro"
+          },
+          "400": {
+            "$ref": "#/components/responses/ParametroInvalido"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Listar reservas",
+        "tags": [
+          "Reservas"
+        ]
+      },
+      "post": {
+        "description": "Crea la reserva en estado PENDING y devuelve el costo calculado (RN-07): primero se usan las horas incluidas que le quedan al miembro en el mes; las horas excedentes se cobran a la tarifa de la sala con el descuento del plan, y se suman los servicios. Valida RN-01 a RN-06; si dos solicitudes piden la misma sala al mismo tiempo, solo una se crea.",
+        "operationId": "create_3",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "reserva": {
+                  "description": "reserva",
+                  "value": {
+                    "salaId": 2,
+                    "miembroId": 1,
+                    "inicio": "2030-06-03T09:00:00",
+                    "fin": "2030-06-03T11:00:00",
+                    "asistentes": 3,
+                    "servicios": [
+                      {
+                        "servicioId": 1,
+                        "cantidad": 3
+                      }
+                    ]
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BookingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Reserva creada con su costo"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/ReglaReserva"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Crear una reserva",
+        "tags": [
+          "Reservas"
+        ]
+      }
+    },
+    "/api/reservas/{id}": {
+      "get": {
+        "operationId": "findById_6",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Reserva encontrada, con sus servicios y costos"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Consultar una reserva por id",
+        "tags": [
+          "Reservas"
+        ]
+      }
+    },
+    "/api/reservas/{id}/cancelar": {
+      "post": {
+        "description": "Aplica la política de cancelación (RN-08): con 24 h o más de anticipación no hay cargo y se devuelven las horas del plan; entre 24 h y 2 h se cobra el 50 % del costo de la sala; con menos de 2 h, o si ya empezó, no se puede cancelar. Solo se cancelan reservas PENDING o CONFIRMED.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationResponse"
+                }
+              }
+            },
+            "description": "Reserva cancelada, con el cargo aplicado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Cancelacion"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Cancelar una reserva",
+        "tags": [
+          "Reservas"
+        ]
+      }
+    },
+    "/api/reservas/{id}/completar": {
+      "post": {
+        "description": "Pasa la reserva de CONFIRMED a COMPLETED (RN-09).",
+        "operationId": "complete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Reserva completada"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Transicion"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Completar una reserva",
+        "tags": [
+          "Reservas"
+        ]
+      }
+    },
+    "/api/reservas/{id}/confirmar": {
+      "post": {
+        "description": "Pasa la reserva de PENDING a CONFIRMED (RN-09).",
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Reserva confirmada"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Transicion"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Confirmar una reserva",
+        "tags": [
+          "Reservas"
+        ]
+      }
+    },
+    "/api/reservas/{id}/servicios": {
+      "post": {
+        "description": "Solo en reservas PENDING (RN-10). Si el servicio ya estaba, se suma la cantidad. Devuelve la reserva con el costo recalculado.",
+        "operationId": "addService",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "servicio": {
+                  "description": "servicio",
+                  "value": {
+                    "servicioId": 4,
+                    "cantidad": 1
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BookingServiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Reserva con el costo recalculado"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/SoloPendiente"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Agregar un servicio a una reserva",
+        "tags": [
+          "Reservas"
+        ]
+      }
+    },
+    "/api/reservas/{id}/servicios/{servicioId}": {
+      "delete": {
+        "description": "Solo en reservas PENDING (RN-10). Devuelve la reserva con el costo recalculado.",
+        "operationId": "removeService",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "in": "path",
+            "name": "servicioId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Reserva con el costo recalculado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/SoloPendiente"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Quitar un servicio de una reserva",
+        "tags": [
+          "Reservas"
+        ]
+      }
+    },
+    "/api/salas": {
+      "get": {
+        "description": "Devuelve las salas ordenadas por nombre. Con sedeId devuelve solo las de esa sede.",
+        "operationId": "findAll_2",
+        "parameters": [
+          {
+            "description": "Id de la sede para filtrar",
+            "example": 1,
+            "in": "query",
+            "name": "sedeId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoomResponse"
+                  }
+                }
+              }
+            },
+            "description": "Lista de salas"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Listar salas",
+        "tags": [
+          "Salas"
+        ]
+      },
+      "post": {
+        "operationId": "create_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "sala": {
+                  "description": "sala",
+                  "value": {
+                    "nombre": "Sala Orinoco",
+                    "tipo": "MEETING_ROOM",
+                    "capacidad": 6,
+                    "tarifaHora": 32000,
+                    "activa": true,
+                    "sedeId": 1,
+                    "equipamientoIds": [
+                      1,
+                      2
+                    ]
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RoomRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomResponse"
+                }
+              }
+            },
+            "description": "Sala creada"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Crear una sala",
+        "tags": [
+          "Salas"
+        ]
+      }
+    },
+    "/api/salas/{id}": {
+      "delete": {
+        "description": "No se puede eliminar si tiene reservas (RN-12).",
+        "operationId": "delete_2",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sala eliminada"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnUso"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Eliminar una sala",
+        "tags": [
+          "Salas"
+        ]
+      },
+      "get": {
+        "operationId": "findById_2",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomResponse"
+                }
+              }
+            },
+            "description": "Sala encontrada"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Consultar una sala por id",
+        "tags": [
+          "Salas"
+        ]
+      },
+      "put": {
+        "description": "Reemplaza todos los datos de la sala.",
+        "operationId": "update_2",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "sala": {
+                  "description": "sala",
+                  "value": {
+                    "nombre": "Sala Orinoco",
+                    "tipo": "MEETING_ROOM",
+                    "capacidad": 6,
+                    "tarifaHora": 32000,
+                    "activa": true,
+                    "sedeId": 1,
+                    "equipamientoIds": [
+                      1,
+                      2
+                    ]
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RoomRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomResponse"
+                }
+              }
+            },
+            "description": "Sala actualizada"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Actualizar una sala",
+        "tags": [
+          "Salas"
+        ]
+      }
+    },
+    "/api/sedes": {
+      "get": {
+        "description": "Devuelve las sedes ordenadas por nombre.",
+        "operationId": "findAll_1",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocationResponse"
+                  }
+                }
+              }
+            },
+            "description": "Lista de sedes"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Listar sedes",
+        "tags": [
+          "Sedes"
+        ]
+      },
+      "post": {
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "sede": {
+                  "description": "sede",
+                  "value": {
+                    "nombre": "CoWorkHub Norte",
+                    "ciudad": "Bogotá",
+                    "direccion": "Calle 116 # 15-20",
+                    "horaApertura": "07:00",
+                    "horaCierre": "19:00"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationResponse"
+                }
+              }
+            },
+            "description": "Sede creada"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Crear una sede",
+        "tags": [
+          "Sedes"
+        ]
+      }
+    },
+    "/api/sedes/{id}": {
+      "delete": {
+        "description": "No se puede eliminar si tiene salas (RN-12).",
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sede eliminada"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnUso"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Eliminar una sede",
+        "tags": [
+          "Sedes"
+        ]
+      },
+      "get": {
+        "operationId": "findById_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationResponse"
+                }
+              }
+            },
+            "description": "Sede encontrada"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Consultar una sede por id",
+        "tags": [
+          "Sedes"
+        ]
+      },
+      "put": {
+        "description": "Reemplaza todos los datos de la sede.",
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "sede": {
+                  "description": "sede",
+                  "value": {
+                    "nombre": "CoWorkHub Norte",
+                    "ciudad": "Bogotá",
+                    "direccion": "Calle 116 # 15-20",
+                    "horaApertura": "07:00",
+                    "horaCierre": "19:00"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationResponse"
+                }
+              }
+            },
+            "description": "Sede actualizada"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Actualizar una sede",
+        "tags": [
+          "Sedes"
+        ]
+      }
+    },
+    "/api/servicios-adicionales": {
+      "get": {
+        "description": "Devuelve los servicios adicionales ordenados por nombre.",
+        "operationId": "findAll",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdditionalServiceResponse"
+                  }
+                }
+              }
+            },
+            "description": "Lista de servicios adicionales"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Listar servicios adicionales",
+        "tags": [
+          "Servicios adicionales"
+        ]
+      },
+      "post": {
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "servicio adicional": {
+                  "description": "servicio adicional",
+                  "value": {
+                    "nombre": "Refrigerio",
+                    "precioUnitario": 7000
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AdditionalServiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdditionalServiceResponse"
+                }
+              }
+            },
+            "description": "Servicio adicional creado"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Crear un servicio adicional",
+        "tags": [
+          "Servicios adicionales"
+        ]
+      }
+    },
+    "/api/servicios-adicionales/{id}": {
+      "delete": {
+        "description": "No se puede eliminar si se usa en reservas (RN-12).",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Servicio adicional eliminado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnUso"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Eliminar un servicio adicional",
+        "tags": [
+          "Servicios adicionales"
+        ]
+      },
+      "get": {
+        "operationId": "findById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdditionalServiceResponse"
+                }
+              }
+            },
+            "description": "Servicio adicional encontrado"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Consultar un servicio adicional por id",
+        "tags": [
+          "Servicios adicionales"
+        ]
+      },
+      "put": {
+        "description": "Reemplaza todos los datos del servicio adicional.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "servicio adicional": {
+                  "description": "servicio adicional",
+                  "value": {
+                    "nombre": "Refrigerio",
+                    "precioUnitario": 7000
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AdditionalServiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdditionalServiceResponse"
+                }
+              }
+            },
+            "description": "Servicio adicional actualizado"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Duplicado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Actualizar un servicio adicional",
+        "tags": [
+          "Servicios adicionales"
+        ]
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Cancelacion": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "anticipacion": {
+                "summary": "Faltan menos de 2 horas",
+                "value": {
+                  "codigo": "RN-08",
+                  "error": "La reserva no se puede cancelar con menos de 2 h de anticipación",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "estado": {
+                "summary": "La reserva ya terminó o ya estaba cancelada",
+                "value": {
+                  "codigo": "RN-09",
+                  "error": "No se puede pasar una reserva de COMPLETED a CANCELLED",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "yaEmpezo": {
+                "summary": "La reserva ya empezó",
+                "value": {
+                  "codigo": "RN-08",
+                  "error": "La reserva ya empezó y no se puede cancelar",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "La reserva no se puede cancelar"
+      },
+      "Duplicado": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "duplicado": {
+                "summary": "Nombre repetido",
+                "value": {
+                  "codigo": "RN-11",
+                  "error": "Ya existe un equipamiento llamado 'Proyector'",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Ya existe un registro con esos datos únicos (RN-11)"
+      },
+      "EnUso": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "enUso": {
+                "summary": "Sede con salas",
+                "value": {
+                  "codigo": "RN-12",
+                  "error": "No se puede eliminar la sede 'CoWorkHub Centro' porque tiene salas",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "El recurso tiene registros relacionados y no se puede eliminar (RN-12)"
+      },
+      "ErrorInterno": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "interno": {
+                "summary": "Error no controlado",
+                "value": {
+                  "codigo": "ERROR_INTERNO",
+                  "error": "Ocurrió un error inesperado",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Error inesperado del servidor"
+      },
+      "FueraDeHorario": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "fueraDeHorario": {
+                "summary": "Antes de la apertura",
+                "value": {
+                  "codigo": "RN-03",
+                  "error": "La reserva debe estar dentro del horario de la sede (07:00 a 20:00)",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "El rango pedido está fuera del horario de la sede (RN-03)"
+      },
+      "NoEncontrado": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "noEncontrado": {
+                "summary": "Id inexistente",
+                "value": {
+                  "codigo": "NO_ENCONTRADO",
+                  "error": "Sala con id 99 no existe",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "El recurso no existe"
+      },
+      "ParametroInvalido": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "faltante": {
+                "summary": "Falta un parámetro obligatorio",
+                "value": {
+                  "codigo": "SOLICITUD_INVALIDA",
+                  "error": "Falta el parámetro obligatorio 'fecha'",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "formato": {
+                "summary": "Valor con formato incorrecto",
+                "value": {
+                  "codigo": "SOLICITUD_INVALIDA",
+                  "error": "El valor 'mañana' no es válido para 'fecha'",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "rango": {
+                "summary": "Rango horario invertido",
+                "value": {
+                  "codigo": "SOLICITUD_INVALIDA",
+                  "error": "La hora de inicio debe ser anterior a la hora de fin",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Parámetros de consulta inválidos"
+      },
+      "ReglaReserva": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "RN-01": {
+                "summary": "Sala ocupada",
+                "value": {
+                  "codigo": "RN-01",
+                  "error": "La sala ya está reservada en ese horario",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "RN-02": {
+                "summary": "Duración inválida",
+                "value": {
+                  "codigo": "RN-02",
+                  "error": "La reserva debe durar entre 30 y 480 minutos",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "RN-03": {
+                "summary": "Fuera del horario o sin anticipación",
+                "value": {
+                  "codigo": "RN-03",
+                  "error": "La reserva debe estar dentro del horario de la sede (07:00 a 20:00)",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "RN-04": {
+                "summary": "Capacidad superada",
+                "value": {
+                  "codigo": "RN-04",
+                  "error": "La sala 'Oficina Caribe' admite como máximo 4 personas",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "RN-05": {
+                "summary": "Miembro suspendido",
+                "value": {
+                  "codigo": "RN-05",
+                  "error": "El miembro Jorge Ramírez está suspendido y no puede reservar",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "RN-06": {
+                "summary": "Límite de reservas activas",
+                "value": {
+                  "codigo": "RN-06",
+                  "error": "El plan Básico permite como máximo 2 reservas activas futuras",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "La reserva viola una regla de negocio"
+      },
+      "SoloPendiente": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "noPendiente": {
+                "summary": "Reserva confirmada",
+                "value": {
+                  "codigo": "RN-10",
+                  "error": "Los servicios solo se pueden cambiar mientras la reserva está PENDING (estado actual: CONFIRMED)",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Los servicios solo se cambian en reservas PENDING (RN-10)"
+      },
+      "Transicion": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "transicion": {
+                "summary": "Confirmar una reserva cancelada",
+                "value": {
+                  "codigo": "RN-09",
+                  "error": "No se puede pasar una reserva de CANCELLED a CONFIRMED",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "El estado actual no permite la operación (RN-09)"
+      },
+      "Validacion": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "json": {
+                "summary": "JSON mal formado o valor con formato incorrecto",
+                "value": {
+                  "codigo": "SOLICITUD_INVALIDA",
+                  "error": "El cuerpo de la solicitud no es un JSON válido o tiene un valor con formato incorrecto",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "validacion": {
+                "summary": "Campo obligatorio vacío",
+                "value": {
+                  "codigo": "VALIDACION",
+                  "error": "El nombre es obligatorio",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Datos de entrada inválidos"
+      }
+    },
+    "schemas": {
+      "AdditionalServiceRequest": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "precioUnitario": {
+            "type": "number",
+            "minimum": 0.0
+          }
+        },
+        "required": [
+          "nombre",
+          "precioUnitario"
+        ]
+      },
+      "AdditionalServiceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "precioUnitario": {
+            "type": "number"
+          }
+        }
+      },
+      "BookingItemResponse": {
+        "type": "object",
+        "properties": {
+          "cantidad": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "precioUnitarioAplicado": {
+            "type": "number"
+          },
+          "servicioId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "servicioNombre": {
+            "type": "string"
+          },
+          "subtotal": {
+            "type": "number"
+          }
+        }
+      },
+      "BookingRequest": {
+        "type": "object",
+        "properties": {
+          "asistentes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "fin": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "miembroId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "salaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "servicios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingServiceRequest"
+            }
+          }
+        },
+        "required": [
+          "asistentes",
+          "fin",
+          "inicio",
+          "salaId"
+        ]
+      },
+      "BookingResponse": {
+        "type": "object",
+        "properties": {
+          "asistentes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cargoCancelacion": {
+            "type": "number"
+          },
+          "costoSala": {
+            "type": "number"
+          },
+          "costoServicios": {
+            "type": "number"
+          },
+          "costoTotal": {
+            "type": "number"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "fin": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "horasIncluidas": {
+            "type": "number"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "miembroId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "miembroNombre": {
+            "type": "string"
+          },
+          "salaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "salaNombre": {
+            "type": "string"
+          },
+          "sedeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sedeNombre": {
+            "type": "string"
+          },
+          "servicios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingItemResponse"
+            }
+          }
+        }
+      },
+      "BookingServiceRequest": {
+        "type": "object",
+        "properties": {
+          "cantidad": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1
+          },
+          "servicioId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "cantidad",
+          "servicioId"
+        ]
+      },
+      "CancellationResponse": {
+        "type": "object",
+        "properties": {
+          "cargoCancelacion": {
+            "type": "number"
+          },
+          "detalle": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "horasDevueltas": {
+            "type": "boolean"
+          },
+          "reservaId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ConsumptionResponse": {
+        "type": "object",
+        "properties": {
+          "horasExcedentes": {
+            "type": "number"
+          },
+          "horasIncluidas": {
+            "type": "number"
+          },
+          "horasRestantes": {
+            "type": "number"
+          },
+          "horasUsadas": {
+            "type": "number"
+          },
+          "mes": {
+            "type": "string"
+          },
+          "miembroId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plan": {
+            "type": "string"
+          }
+        }
+      },
+      "EquipmentRequest": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "nombre"
+        ]
+      },
+      "EquipmentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "description": "Cuerpo único de todas las respuestas de error",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "description": "Regla violada (RN-01 a RN-12) o tipo de error",
+            "example": "RN-01"
+          },
+          "error": {
+            "type": "string",
+            "description": "Mensaje legible",
+            "example": "La sala ya está reservada en ese horario"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Momento del error en UTC"
+          }
+        }
+      },
+      "LocationRequest": {
+        "type": "object",
+        "properties": {
+          "ciudad": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "direccion": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "horaApertura": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "horaCierre": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "ciudad",
+          "direccion",
+          "horaApertura",
+          "horaCierre",
+          "nombre"
+        ]
+      },
+      "LocationResponse": {
+        "type": "object",
+        "properties": {
+          "ciudad": {
+            "type": "string"
+          },
+          "direccion": {
+            "type": "string"
+          },
+          "horaApertura": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "horaCierre": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
+      "MemberCreateRequest": {
+        "type": "object",
+        "properties": {
+          "contrasena": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6
+          },
+          "documento": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\d{5,20}"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "nombreCompleto": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "planId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usuario": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "[a-zA-Z0-9._-]{3,50}"
+          }
+        },
+        "required": [
+          "contrasena",
+          "documento",
+          "email",
+          "nombreCompleto",
+          "planId",
+          "usuario"
+        ]
+      },
+      "MemberResponse": {
+        "type": "object",
+        "properties": {
+          "documento": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombreCompleto": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "planNombre": {
+            "type": "string"
+          },
+          "usuario": {
+            "type": "string"
+          }
+        }
+      },
+      "MemberUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "nombreCompleto": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "planId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "email",
+          "nombreCompleto",
+          "planId"
+        ]
+      },
+      "MembershipPlanRequest": {
+        "type": "object",
+        "properties": {
+          "descuentoExcedente": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0
+          },
+          "horasIncluidasMes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "maxReservasActivas": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "descuentoExcedente",
+          "horasIncluidasMes",
+          "maxReservasActivas",
+          "nombre"
+        ]
+      },
+      "MembershipPlanResponse": {
+        "type": "object",
+        "properties": {
+          "descuentoExcedente": {
+            "type": "number"
+          },
+          "horasIncluidasMes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxReservasActivas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
+      "RoomRequest": {
+        "type": "object",
+        "properties": {
+          "activa": {
+            "type": "boolean"
+          },
+          "capacidad": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "equipamientoIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "uniqueItems": true
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "sedeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tarifaHora": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "MEETING_ROOM",
+              "PRIVATE_OFFICE",
+              "DESK"
+            ]
+          }
+        },
+        "required": [
+          "activa",
+          "capacidad",
+          "nombre",
+          "sedeId",
+          "tarifaHora",
+          "tipo"
+        ]
+      },
+      "RoomResponse": {
+        "type": "object",
+        "properties": {
+          "activa": {
+            "type": "boolean"
+          },
+          "capacidad": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "equipamiento": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquipmentResponse"
+            }
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "sedeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sedeNombre": {
+            "type": "string"
+          },
+          "tarifaHora": {
+            "type": "number"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "MEETING_ROOM",
+              "PRIVATE_OFFICE",
+              "DESK"
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "basicAuth": {
+        "description": "Usuario y contraseña de un usuario de prueba (por ejemplo admin / admin123).",
+        "scheme": "basic",
+        "type": "http"
+      }
+    }
+  }
+}

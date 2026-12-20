@@ -24,12 +24,40 @@ import com.coworkhub.business.dto.MemberUpdateRequest;
 import com.coworkhub.business.service.ConsumptionService;
 import com.coworkhub.business.service.MemberService;
 import com.coworkhub.persistence.entity.MemberStatus;
+import com.coworkhub.presentation.doc.ApiErrorResponses;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
+@Tag(name = "Miembros", description = "Miembros de la red, su usuario de acceso, su plan y su consumo mensual (RF-02, RF-10).")
 @RestController
 @RequestMapping("/api/miembros")
 public class MemberController {
+
+    private static final String CREATE_EXAMPLE = """
+            {
+              "documento": "1098765432",
+              "nombreCompleto": "Valentina Rojas",
+              "email": "valentina.rojas@example.com",
+              "planId": 2,
+              "usuario": "valentina",
+              "contrasena": "valentina123"
+            }
+            """;
+
+    private static final String UPDATE_EXAMPLE = """
+            {
+              "nombreCompleto": "Valentina Rojas Díaz",
+              "email": "valentina.rojas@example.com",
+              "planId": 3
+            }
+            """;
 
     private final MemberService memberService;
     private final ConsumptionService consumptionService;
@@ -39,46 +67,88 @@ public class MemberController {
         this.consumptionService = consumptionService;
     }
 
+    @Operation(summary = "Listar miembros", description = "Devuelve los miembros ordenados por nombre. "
+            + "Se puede filtrar por parte del nombre (sin distinguir mayúsculas) y por estado.")
+    @ApiResponse(responseCode = "200", description = "Lista de miembros")
+    @ApiResponse(responseCode = "400", ref = ApiErrorResponses.INVALID_PARAMETER)
     @GetMapping
-    public List<MemberResponse> findAll(@RequestParam(name = "nombre", required = false) String nombre,
-                                        @RequestParam(name = "estado", required = false) MemberStatus estado) {
+    public List<MemberResponse> findAll(
+            @Parameter(description = "Parte del nombre completo", example = "gómez")
+            @RequestParam(name = "nombre", required = false) String nombre,
+            @Parameter(description = "Estado del miembro", example = "SUSPENDED")
+            @RequestParam(name = "estado", required = false) MemberStatus estado) {
         return memberService.findAll(nombre, estado);
     }
 
+    @Operation(summary = "Consultar un miembro por id")
+    @ApiResponse(responseCode = "200", description = "Miembro encontrado")
+    @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @GetMapping("/{id}")
     public MemberResponse findById(@PathVariable Long id) {
         return memberService.findById(id);
     }
 
+    @Operation(summary = "Registrar un miembro", description = "Crea el miembro en estado ACTIVE junto con su usuario "
+            + "de rol MEMBER. La contraseña se guarda cifrada con BCrypt.")
+    @ApiResponse(responseCode = "201", description = "Miembro registrado")
+    @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
+    @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
+    @ApiResponse(responseCode = "409", ref = ApiErrorResponses.DUPLICATE)
     @PostMapping
-    public ResponseEntity<MemberResponse> create(@Valid @RequestBody MemberCreateRequest request) {
+    public ResponseEntity<MemberResponse> create(@Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            content = @Content(examples = @ExampleObject(name = "miembro", value = CREATE_EXAMPLE))) MemberCreateRequest request) {
         MemberResponse created = memberService.create(request);
         return ResponseEntity.created(URI.create("/api/miembros/" + created.id())).body(created);
     }
 
+    @Operation(summary = "Actualizar un miembro", description = "Cambia el nombre, el email y el plan. "
+            + "El documento y el usuario no se modifican.")
+    @ApiResponse(responseCode = "200", description = "Miembro actualizado")
+    @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
+    @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
+    @ApiResponse(responseCode = "409", ref = ApiErrorResponses.DUPLICATE)
     @PutMapping("/{id}")
-    public MemberResponse update(@PathVariable Long id, @Valid @RequestBody MemberUpdateRequest request) {
+    public MemberResponse update(@PathVariable Long id, @Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            content = @Content(examples = @ExampleObject(name = "miembro", value = UPDATE_EXAMPLE))) MemberUpdateRequest request) {
         return memberService.update(id, request);
     }
 
+    @Operation(summary = "Suspender un miembro", description = "Un miembro suspendido no puede hacer reservas nuevas (RN-05).")
+    @ApiResponse(responseCode = "200", description = "Miembro suspendido")
+    @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @PatchMapping("/{id}/suspender")
     public MemberResponse suspend(@PathVariable Long id) {
         return memberService.suspend(id);
     }
 
+    @Operation(summary = "Reactivar un miembro")
+    @ApiResponse(responseCode = "200", description = "Miembro activo")
+    @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @PatchMapping("/{id}/activar")
     public MemberResponse activate(@PathVariable Long id) {
         return memberService.activate(id);
     }
 
-    /** Consumo del mes indicado (yyyy-MM); sin mes, el mes actual. */
+    @Operation(summary = "Consumo mensual del miembro", description = "Horas incluidas en el plan, usadas, restantes "
+            + "y excedentes en el mes indicado. Sin mes, usa el mes actual. Las reservas canceladas cuyas horas se "
+            + "devolvieron no cuentan.")
+    @ApiResponse(responseCode = "200", description = "Consumo del mes")
+    @ApiResponse(responseCode = "400", ref = ApiErrorResponses.INVALID_PARAMETER)
+    @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @GetMapping("/{id}/consumo")
     public ConsumptionResponse consumption(@PathVariable Long id,
+                                           @Parameter(description = "Mes en formato yyyy-MM",
+                                                   schema = @Schema(type = "string", pattern = "^\\d{4}-\\d{2}$", example = "2026-12"))
                                            @RequestParam(name = "mes", required = false)
                                            @DateTimeFormat(pattern = "yyyy-MM") YearMonth mes) {
         return consumptionService.monthlyConsumption(id, mes);
     }
 
+    @Operation(summary = "Eliminar un miembro", description = "Elimina también su usuario. No se puede eliminar si "
+            + "tiene reservas (RN-12); en ese caso se recomienda suspenderlo.")
+    @ApiResponse(responseCode = "200", description = "Miembro eliminado")
+    @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
+    @ApiResponse(responseCode = "409", ref = ApiErrorResponses.IN_USE)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         memberService.delete(id);
