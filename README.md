@@ -90,6 +90,7 @@ Todas tienen un valor por defecto en `src/main/resources/application.properties`
 | `DB_URL` | `jdbc:mysql://localhost:3306/coworkhub?...` | URL de conexión a MySQL |
 | `DB_USERNAME` | `coworkhub` | Usuario de MySQL |
 | `DB_PASSWORD` | `coworkhub` | Contraseña de MySQL |
+| `JWT_SECRET` | Un secreto de desarrollo | Clave para firmar los JWT (HS256, al menos 32 caracteres). **Defínala siempre fuera de desarrollo** |
 
 Ejemplo con MySQL en el puerto 3307:
 
@@ -97,7 +98,7 @@ Ejemplo con MySQL en el puerto 3307:
 export DB_URL="jdbc:mysql://localhost:3307/coworkhub?connectionTimeZone=LOCAL&forceConnectionTimeZoneToSession=true"
 ```
 
-Las reglas de reserva y cancelación (duración mínima y máxima, anticipación, porcentaje de cargo) también se configuran en `application.properties` con las claves `coworkhub.reservas.*` y `coworkhub.cancelacion.*`. La aplicación valida esos valores al arrancar y no inicia si son incoherentes.
+Las reglas de reserva y cancelación (duración mínima y máxima, anticipación, porcentaje de cargo) también se configuran en `application.properties` con las claves `coworkhub.reservas.*` y `coworkhub.cancelacion.*`. La aplicación valida esos valores al arrancar y no inicia si son incoherentes. Tampoco inicia si `JWT_SECRET` tiene menos de 32 bytes.
 
 ## Ejecución
 
@@ -147,11 +148,27 @@ Laura Martínez, Jorge Ramírez (suspendido) y Sofía Torres no tienen cuenta: e
 
 ## Seguridad
 
-Todos los endpoints de `/api` exigen autenticación. Por ahora se usa **HTTP Basic** (usuario y contraseña de la
-tabla de usuarios de prueba) y sin sesión: cada solicitud lleva sus credenciales. Las contraseñas se guardan
-cifradas con BCrypt.
+La API usa **JWT sin sesión** (*stateless*). `POST /auth/login` recibe usuario y contraseña y devuelve un token
+firmado con HS256 que vence en **60 minutos**. Todos los demás endpoints protegidos lo exigen en el encabezado
+`Authorization: Bearer <token>`. Las contraseñas se guardan cifradas con BCrypt.
 
-Públicos (sin credenciales): `GET /actuator/health`, Swagger UI y `/v3/api-docs`.
+```bash
+# 1. Iniciar sesión
+curl -s -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"usuario":"ana","contrasena":"ana123"}'
+# {"token":"eyJhbGciOiJIUzI1NiJ9...","tipo":"Bearer","expiraEn":3600}
+
+# 2. Guardar el token y usarlo
+TOKEN=$(curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" \
+  -d '{"usuario":"ana","contrasena":"ana123"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/auth/perfil
+# {"usuario":"ana","rol":"MEMBER","miembroId":1}
+```
+
+El token lleva el usuario (`sub`), el rol (`rol`) y, si es un miembro, su `miembroId`.
+
+Públicos (sin token): `POST /auth/login`, `GET /actuator/health`, Swagger UI y `/v3/api-docs`.
 
 Los permisos se aplican en cada endpoint con `@PreAuthorize`:
 
@@ -164,7 +181,8 @@ Los permisos se aplican en cada endpoint con `@PreAuthorize`:
 
 | Situación | Respuesta |
 |---|---|
-| Sin credenciales o con credenciales incorrectas | `401` `NO_AUTENTICADO` |
+| Sin token, o con un token alterado o vencido | `401` `NO_AUTENTICADO` |
+| Usuario o contraseña incorrectos en `/auth/login` | `401` `NO_AUTENTICADO` |
 | El rol no tiene permiso, o un `MEMBER` pide datos de otro miembro | `403` `ACCESO_DENEGADO` |
 
 ## Endpoints disponibles
@@ -174,6 +192,7 @@ Base: `http://localhost:8080`
 | Recurso | Endpoints |
 |---|---|
 | Salud | `GET /actuator/health` |
+| Autenticación | `POST /auth/login` (público), `GET /auth/perfil` |
 | Documentación | `GET /doc/swagger-ui.html`, `GET /v3/api-docs` |
 | Sedes | `GET/POST /api/sedes`, `GET/PUT/DELETE /api/sedes/{id}` |
 | Equipamiento | `GET/POST /api/equipamientos`, `GET/PUT/DELETE /api/equipamientos/{id}` |
@@ -184,11 +203,11 @@ Base: `http://localhost:8080`
 | Disponibilidad | `GET /api/disponibilidad?sedeId=&fecha=&horaInicio=&horaFin=` (opcionales: `capacidadMinima`, `equipamientoIds`) |
 | Reservas | `POST /api/reservas`, `GET /api/reservas/{id}`, `GET /api/reservas` con un filtro (`?miembroId=` · `?salaId=&fecha=` · `?estado=`), `POST /api/reservas/{id}/servicios`, `DELETE /api/reservas/{id}/servicios/{servicioId}`, `POST /api/reservas/{id}/confirmar`, `POST /api/reservas/{id}/completar`, `POST /api/reservas/{id}/cancelar` |
 
-Ejemplo:
+Ejemplo (con el token de `admin` en `$TOKEN`):
 
 ```bash
 curl -X POST http://localhost:8080/api/sedes \
-  -u admin:admin123 \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"nombre":"CoWorkHub Sur","ciudad":"Cali","direccion":"Calle 5 # 10-20","horaApertura":"08:00","horaCierre":"19:00"}'
 ```
@@ -196,7 +215,7 @@ curl -X POST http://localhost:8080/api/sedes \
 Ejemplo de disponibilidad (salas de la sede 1 con proyector y videoconferencia, para 4 personas o más):
 
 ```bash
-curl -u ana:ana123 "http://localhost:8080/api/disponibilidad?sedeId=1&fecha=2030-06-03&horaInicio=09:00&horaFin=11:00&capacidadMinima=4&equipamientoIds=1,3"
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/disponibilidad?sedeId=1&fecha=2030-06-03&horaInicio=09:00&horaFin=11:00&capacidadMinima=4&equipamientoIds=1,3"
 ```
 
 ### Cancelación (RN-08)
@@ -224,7 +243,7 @@ Todo error responde con el mismo cuerpo. `codigo` es la regla de negocio violada
 | Código HTTP | Cuándo | `codigo` |
 |---|---|---|
 | `400` | Datos faltantes o con formato inválido | `VALIDACION`, `SOLICITUD_INVALIDA` |
-| `401` | Sin credenciales o con credenciales incorrectas | `NO_AUTENTICADO` |
+| `401` | Sin token, token alterado o vencido, o login con credenciales incorrectas | `NO_AUTENTICADO` |
 | `403` | El usuario no tiene permiso | `ACCESO_DENEGADO` |
 | `404` | El recurso o la ruta no existen | `NO_ENCONTRADO` |
 | `409` | Se viola una regla de negocio o hay un duplicado | `RN-01` … `RN-12`, `CONCURRENCIA` |
@@ -245,15 +264,16 @@ En Swagger UI, el selector de la esquina superior derecha cambia de grupo:
 
 | Grupo | Endpoints |
 |---|---|
-| `todos` | Todos los endpoints (se abre por defecto) |
+| `todos` | Todos los endpoints, incluida la autenticación (se abre por defecto) |
 | `catalogo` | Sedes, salas, equipamiento, servicios adicionales y planes |
 | `miembros` | Miembros y consumo mensual |
 | `reservas` | Disponibilidad y reservas |
 
 Cada operación tiene descripción, un ejemplo del cuerpo de la solicitud y sus respuestas de error con
 ejemplos del cuerpo `{error, codigo, timestamp}` (por ejemplo, los `409` de crear una reserva muestran
-un ejemplo por cada regla de RN-01 a RN-06). El botón **Authorize** permite ingresar las credenciales de
-un usuario de prueba (por ejemplo `admin` / `admin123`); sin eso, los endpoints responden `401`.
+un ejemplo por cada regla de RN-01 a RN-06). Para probar los endpoints protegidos: ejecute
+`POST /auth/login` (sección *Autenticación*), copie el `token` de la respuesta y péguelo en el botón **Authorize**
+(sin el prefijo `Bearer`). Sin token, los endpoints responden `401`.
 
 La especificación exportada está en [`docs/openapi.json`](docs/openapi.json); se puede importar en
 Postman o Insomnia. Para regenerarla con la aplicación en ejecución:

@@ -24,7 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
-    public static final String UNAUTHORIZED_MESSAGE = "Debe autenticarse con credenciales válidas";
+    public static final String UNAUTHORIZED_MESSAGE = "Falta el token o no es válido";
+    public static final String BAD_CREDENTIALS_MESSAGE = "Usuario o contraseña incorrectos";
     public static final String FORBIDDEN_MESSAGE = "No tiene permiso para realizar esta operación";
 
     private final ErrorResponseFactory errorResponseFactory;
@@ -38,7 +39,7 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
-        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"CoWorkHub\"");
+        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         write(response, HttpStatus.UNAUTHORIZED, UNAUTHORIZED_MESSAGE, ErrorCode.UNAUTHORIZED);
     }
 

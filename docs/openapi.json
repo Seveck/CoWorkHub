@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "description": "API REST de la red de coworking CoWorkHub: sedes, salas, equipamiento, servicios adicionales, planes de membresía, miembros, disponibilidad y reservas.\n\nTodas las respuestas de error usan el mismo cuerpo `{error, codigo, timestamp}`. El código es la regla de negocio violada (`RN-01` a `RN-12`) o el tipo de error (`VALIDACION`, `SOLICITUD_INVALIDA`, `NO_ENCONTRADO`, ...).\n\nLas fechas y horas de las reservas son locales de la sede (`yyyy-MM-ddTHH:mm:ss`).\n\nTodos los endpoints de `/api` exigen autenticación (botón **Authorize**). ADMIN gestiona los catálogos; ADMIN y RECEPTIONIST gestionan miembros y reservas; un MEMBER consulta catálogos y disponibilidad, y solo accede a sus propias reservas y a su consumo.",
+    "description": "API REST de la red de coworking CoWorkHub: sedes, salas, equipamiento, servicios adicionales, planes de membresía, miembros, disponibilidad y reservas.\n\nTodas las respuestas de error usan el mismo cuerpo `{error, codigo, timestamp}`. El código es la regla de negocio violada (`RN-01` a `RN-12`) o el tipo de error (`VALIDACION`, `SOLICITUD_INVALIDA`, `NO_ENCONTRADO`, ...).\n\nLas fechas y horas de las reservas son locales de la sede (`yyyy-MM-ddTHH:mm:ss`).\n\nTodos los endpoints de `/api` exigen un JWT: obténgalo con `POST /auth/login` y péguelo en el botón **Authorize**; vence en 60 minutos. ADMIN gestiona los catálogos; ADMIN y RECEPTIONIST gestionan miembros y reservas; un MEMBER consulta catálogos y disponibilidad, y solo accede a sus propias reservas y a su consumo.",
     "title": "CoWorkHub API",
     "version": "1.0.0"
   },
@@ -13,10 +13,14 @@
   ],
   "security": [
     {
-      "basicAuth": []
+      "bearerAuth": []
     }
   ],
   "tags": [
+    {
+      "description": "Inicio de sesión con JWT y datos del usuario autenticado (RF-11, RF-14).",
+      "name": "Autenticación"
+    },
     {
       "description": "Sedes de la red de coworking y su horario de atención (RF-01).",
       "name": "Sedes"
@@ -2248,6 +2252,85 @@
           "Servicios adicionales"
         ]
       }
+    },
+    "/auth/login": {
+      "post": {
+        "description": "Verifica el usuario y la contraseña y devuelve un JWT que vence en 60 minutos. Copie el token en el botón **Authorize** para probar los demás endpoints.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "admin": {
+                  "description": "admin",
+                  "value": {
+                    "usuario": "admin",
+                    "contrasena": "admin123"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Token emitido"
+          },
+          "400": {
+            "$ref": "#/components/responses/Validacion"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "security": [],
+        "summary": "Iniciar sesión",
+        "tags": [
+          "Autenticación"
+        ]
+      }
+    },
+    "/auth/perfil": {
+      "get": {
+        "description": "Usuario, rol y miembroId del token. El miembroId es null para ADMIN y RECEPTIONIST.",
+        "operationId": "profile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "Datos del token"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        },
+        "summary": "Perfil del usuario autenticado",
+        "tags": [
+          "Autenticación"
+        ]
+      }
     }
   },
   "components": {
@@ -2392,11 +2475,19 @@
         "content": {
           "application/json": {
             "examples": {
-              "noAutenticado": {
-                "summary": "Sin credenciales o con credenciales incorrectas",
+              "login": {
+                "summary": "Usuario o contraseña incorrectos en /auth/login",
                 "value": {
                   "codigo": "NO_AUTENTICADO",
-                  "error": "Debe autenticarse con credenciales válidas",
+                  "error": "Usuario o contraseña incorrectos",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              },
+              "sinToken": {
+                "summary": "Sin token, o con un token alterado o vencido",
+                "value": {
+                  "codigo": "NO_AUTENTICADO",
+                  "error": "Falta el token o no es válido",
                   "timestamp": "2026-12-20T15:30:00Z"
                 }
               }
@@ -2406,7 +2497,7 @@
             }
           }
         },
-        "description": "Faltan las credenciales o no son válidas"
+        "description": "Falta el token, está alterado o venció; o el usuario y la contraseña no coinciden"
       },
       "NoEncontrado": {
         "content": {
@@ -2939,6 +3030,23 @@
           }
         }
       },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "contrasena": {
+            "type": "string",
+            "minLength": 1
+          },
+          "usuario": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "contrasena",
+          "usuario"
+        ]
+      },
       "MemberCreateRequest": {
         "type": "object",
         "properties": {
@@ -3096,6 +3204,26 @@
           }
         }
       },
+      "ProfileResponse": {
+        "type": "object",
+        "properties": {
+          "miembroId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rol": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "RECEPTIONIST",
+              "MEMBER"
+            ]
+          },
+          "usuario": {
+            "type": "string"
+          }
+        }
+      },
       "RoomRequest": {
         "type": "object",
         "properties": {
@@ -3188,12 +3316,28 @@
             ]
           }
         }
+      },
+      "TokenResponse": {
+        "type": "object",
+        "properties": {
+          "expiraEn": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
-      "basicAuth": {
-        "description": "Usuario y contraseña de un usuario de prueba: admin / admin123, recepcion / recepcion123, ana / ana123 o carlos / carlos123.",
-        "scheme": "basic",
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "description": "Token de POST /auth/login (sin el prefijo Bearer). Usuarios de prueba: admin / admin123, recepcion / recepcion123, ana / ana123 y carlos / carlos123.",
+        "scheme": "bearer",
         "type": "http"
       }
     }

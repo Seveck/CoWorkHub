@@ -35,12 +35,12 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 @Configuration
 public class OpenApiConfig {
 
-    public static final String SECURITY_SCHEME = "basicAuth";
+    public static final String SECURITY_SCHEME = "bearerAuth";
 
     private static final String ERROR_SCHEMA = "ErrorResponse";
     private static final String EXAMPLE_TIMESTAMP = "2026-12-20T15:30:00Z";
-    private static final List<String> TAG_ORDER = List.of("Sedes", "Salas", "Equipamiento",
-            "Servicios adicionales", "Planes", "Miembros", "Disponibilidad", "Reservas");
+    private static final List<String> TAG_ORDER = List.of("Autenticación", "Sedes", "Salas",
+            "Equipamiento", "Servicios adicionales", "Planes", "Miembros", "Disponibilidad", "Reservas");
 
     @Bean
     public OpenAPI coworkHubOpenApi() {
@@ -58,15 +58,17 @@ public class OpenApiConfig {
 
                                 Las fechas y horas de las reservas son locales de la sede (`yyyy-MM-ddTHH:mm:ss`).
 
-                                Todos los endpoints de `/api` exigen autenticación (botón **Authorize**). ADMIN gestiona \
+                                Todos los endpoints de `/api` exigen un JWT: obténgalo con `POST /auth/login` y péguelo en el \
+                                botón **Authorize**; vence en 60 minutos. ADMIN gestiona \
                                 los catálogos; ADMIN y RECEPTIONIST gestionan miembros y reservas; un MEMBER consulta \
                                 catálogos y disponibilidad, y solo accede a sus propias reservas y a su consumo."""))
                 .components(new Components()
                         .addSecuritySchemes(SECURITY_SCHEME, new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
-                                .scheme("basic")
-                                .description("Usuario y contraseña de un usuario de prueba: admin / admin123, "
-                                        + "recepcion / recepcion123, ana / ana123 o carlos / carlos123."))
+                                .scheme("bearer")
+                                .bearerFormat("JWT")
+                                .description("Token de POST /auth/login (sin el prefijo Bearer). Usuarios de prueba: "
+                                        + "admin / admin123, recepcion / recepcion123, ana / ana123 y carlos / carlos123."))
                         .addSchemas(ERROR_SCHEMA, errorSchema())
                         .addResponses("Validacion", error("Datos de entrada inválidos", Map.of(
                                 "validacion", example("Campo obligatorio vacío", "El nombre es obligatorio", "VALIDACION"),
@@ -80,9 +82,12 @@ public class OpenApiConfig {
                                         "El valor 'mañana' no es válido para 'fecha'", "SOLICITUD_INVALIDA"),
                                 "rango", example("Rango horario invertido",
                                         "La hora de inicio debe ser anterior a la hora de fin", "SOLICITUD_INVALIDA"))))
-                        .addResponses("NoAutenticado", error("Faltan las credenciales o no son válidas", Map.of(
-                                "noAutenticado", example("Sin credenciales o con credenciales incorrectas",
-                                        "Debe autenticarse con credenciales válidas", "NO_AUTENTICADO"))))
+                        .addResponses("NoAutenticado", error(
+                                "Falta el token, está alterado o venció; o el usuario y la contraseña no coinciden", Map.of(
+                                "sinToken", example("Sin token, o con un token alterado o vencido",
+                                        "Falta el token o no es válido", "NO_AUTENTICADO"),
+                                "login", example("Usuario o contraseña incorrectos en /auth/login",
+                                        "Usuario o contraseña incorrectos", "NO_AUTENTICADO"))))
                         .addResponses("AccesoDenegado", error("El rol no tiene permiso, o un MEMBER pidió datos de otro miembro", Map.of(
                                 "accesoDenegado", example("Un miembro consulta la reserva de otro",
                                         "No tiene permiso para realizar esta operación", "ACCESO_DENEGADO"))))
@@ -118,7 +123,8 @@ public class OpenApiConfig {
     }
 
     /**
-     * Agrega las respuestas 401 y 500 a todas las operaciones (todas exigen autenticación) y ordena
+     * Agrega las respuestas 401 y 500 a todas las operaciones (exigen token, y el login responde 401
+     * si las credenciales no coinciden) y ordena
      * las secciones como el flujo de uso (catálogo, miembros, disponibilidad, reservas).
      * Se aplica también a cada grupo.
      */
@@ -144,7 +150,7 @@ public class OpenApiConfig {
         return GroupedOpenApi.builder()
                 .group("todos")
                 .displayName("Todos los endpoints")
-                .pathsToMatch("/api/**")
+                .pathsToMatch("/auth/**", "/api/**")
                 .build();
     }
 

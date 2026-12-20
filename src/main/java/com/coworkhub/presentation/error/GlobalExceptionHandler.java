@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -94,10 +95,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.FORBIDDEN, SecurityErrorHandler.FORBIDDEN_MESSAGE, ErrorCode.FORBIDDEN);
     }
 
-    /** 401: la autenticación falló dentro de un controlador. */
+    /** 401: usuario o contraseña incorrectos en POST /auth/login, o la autenticación falló en un controlador. */
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
-        return respond(HttpStatus.UNAUTHORIZED, SecurityErrorHandler.UNAUTHORIZED_MESSAGE, ErrorCode.UNAUTHORIZED);
+        String message = ex instanceof BadCredentialsException
+                ? SecurityErrorHandler.BAD_CREDENTIALS_MESSAGE
+                : SecurityErrorHandler.UNAUTHORIZED_MESSAGE;
+        return respond(HttpStatus.UNAUTHORIZED, message, ErrorCode.UNAUTHORIZED);
     }
 
     /** 500: cualquier error inesperado. Se registra completo, pero no se exponen detalles internos. */
