@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,6 +62,8 @@ public class EquipmentController {
     @ApiResponse(responseCode = "201", description = "Equipamiento creado")
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.DUPLICATE, description = "Ya existe un equipamiento con ese nombre (RN-11)")
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<EquipmentResponse> create(@Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(examples = @ExampleObject(name = "equipamiento", value = REQUEST_EXAMPLE))) EquipmentRequest request) {
@@ -73,6 +76,8 @@ public class EquipmentController {
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.DUPLICATE, description = "Ya existe un equipamiento con ese nombre (RN-11)")
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public EquipmentResponse update(@PathVariable Long id, @Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(examples = @ExampleObject(name = "equipamiento", value = REQUEST_EXAMPLE))) EquipmentRequest request) {
@@ -83,6 +88,8 @@ public class EquipmentController {
     @ApiResponse(responseCode = "200", description = "Equipamiento eliminado")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.IN_USE)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         equipmentService.delete(id);

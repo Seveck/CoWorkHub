@@ -36,4 +36,7 @@ public interface BookingService {
 
     /** Quita un servicio de una reserva PENDING y recalcula su costo (RF-06, RN-10). */
     BookingResponse removeService(Long bookingId, Long serviceId);
+
+    /** Indica si la reserva pertenece al miembro; si la reserva no existe devuelve false. */
+    boolean isOwnedBy(Long bookingId, Long memberId);
 }

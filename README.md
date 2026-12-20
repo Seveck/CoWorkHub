@@ -17,7 +17,7 @@ El sistema evita las reservas duplicadas, controla las horas que consume cada mi
 | Tecnología | Versión |
 |---|---|
 | Java | 21 |
-| Spring Boot | 4.1.3 (Web MVC, Data JPA, Validation, Actuator) |
+| Spring Boot | 4.1.3 (Web MVC, Data JPA, Validation, Security, Actuator) |
 | Maven | Wrapper incluido (`./mvnw`) |
 | MySQL | 8.4 |
 | Hibernate | 7 |
@@ -145,6 +145,28 @@ Laura Martínez, Jorge Ramírez (suspendido) y Sofía Torres no tienen cuenta: e
 | `RECEPTIONIST` | Gestiona los miembros y todas las reservas. |
 | `MEMBER` | Consulta catálogos y disponibilidad. Crea, ve, modifica y cancela solo sus reservas, y ve solo su consumo. |
 
+## Seguridad
+
+Todos los endpoints de `/api` exigen autenticación. Por ahora se usa **HTTP Basic** (usuario y contraseña de la
+tabla de usuarios de prueba) y sin sesión: cada solicitud lleva sus credenciales. Las contraseñas se guardan
+cifradas con BCrypt.
+
+Públicos (sin credenciales): `GET /actuator/health`, Swagger UI y `/v3/api-docs`.
+
+Los permisos se aplican en cada endpoint con `@PreAuthorize`:
+
+* **Catálogos** (sedes, salas, equipamiento, servicios adicionales, planes): cualquier usuario autenticado los
+  consulta; solo `ADMIN` los crea, modifica o elimina.
+* **Miembros:** `ADMIN` y `RECEPTIONIST`. Un `MEMBER` solo puede consultar su propio miembro y su consumo.
+* **Reservas:** `ADMIN` y `RECEPTIONIST` gestionan todas; solo ellos confirman y completan. Un `MEMBER` reserva
+  siempre a su nombre (puede omitir `miembroId`), lista solo con su propio `miembroId` y consulta, cancela o
+  cambia los servicios solo de sus reservas.
+
+| Situación | Respuesta |
+|---|---|
+| Sin credenciales o con credenciales incorrectas | `401` `NO_AUTENTICADO` |
+| El rol no tiene permiso, o un `MEMBER` pide datos de otro miembro | `403` `ACCESO_DENEGADO` |
+
 ## Endpoints disponibles
 
 Base: `http://localhost:8080`
@@ -166,6 +188,7 @@ Ejemplo:
 
 ```bash
 curl -X POST http://localhost:8080/api/sedes \
+  -u admin:admin123 \
   -H "Content-Type: application/json" \
   -d '{"nombre":"CoWorkHub Sur","ciudad":"Cali","direccion":"Calle 5 # 10-20","horaApertura":"08:00","horaCierre":"19:00"}'
 ```
@@ -173,7 +196,7 @@ curl -X POST http://localhost:8080/api/sedes \
 Ejemplo de disponibilidad (salas de la sede 1 con proyector y videoconferencia, para 4 personas o más):
 
 ```bash
-curl "http://localhost:8080/api/disponibilidad?sedeId=1&fecha=2030-06-03&horaInicio=09:00&horaFin=11:00&capacidadMinima=4&equipamientoIds=1,3"
+curl -u ana:ana123 "http://localhost:8080/api/disponibilidad?sedeId=1&fecha=2030-06-03&horaInicio=09:00&horaFin=11:00&capacidadMinima=4&equipamientoIds=1,3"
 ```
 
 ### Cancelación (RN-08)
@@ -201,6 +224,8 @@ Todo error responde con el mismo cuerpo. `codigo` es la regla de negocio violada
 | Código HTTP | Cuándo | `codigo` |
 |---|---|---|
 | `400` | Datos faltantes o con formato inválido | `VALIDACION`, `SOLICITUD_INVALIDA` |
+| `401` | Sin credenciales o con credenciales incorrectas | `NO_AUTENTICADO` |
+| `403` | El usuario no tiene permiso | `ACCESO_DENEGADO` |
 | `404` | El recurso o la ruta no existen | `NO_ENCONTRADO` |
 | `409` | Se viola una regla de negocio o hay un duplicado | `RN-01` … `RN-12`, `CONCURRENCIA` |
 | `405` / `415` | Método o tipo de contenido no permitidos | `METODO_NO_PERMITIDO`, `TIPO_NO_SOPORTADO` |
@@ -228,7 +253,7 @@ En Swagger UI, el selector de la esquina superior derecha cambia de grupo:
 Cada operación tiene descripción, un ejemplo del cuerpo de la solicitud y sus respuestas de error con
 ejemplos del cuerpo `{error, codigo, timestamp}` (por ejemplo, los `409` de crear una reserva muestran
 un ejemplo por cada regla de RN-01 a RN-06). El botón **Authorize** permite ingresar las credenciales de
-un usuario de prueba.
+un usuario de prueba (por ejemplo `admin` / `admin123`); sin eso, los endpoints responden `401`.
 
 La especificación exportada está en [`docs/openapi.json`](docs/openapi.json); se puede importar en
 Postman o Insomnia. Para regenerarla con la aplicación en ejecución:
@@ -241,8 +266,9 @@ curl -s http://localhost:8080/v3/api-docs | python3 -m json.tool --indent 2 --no
 
 ```
 src/main/java/com/coworkhub
-├── config          Beans de configuración (Clock, PasswordEncoder, reglas, OpenAPI)
+├── config          Beans de configuración (Clock, PasswordEncoder, reglas, OpenAPI, seguridad)
 ├── presentation    Controladores REST, manejo de errores y referencias de documentación
+├── security        Usuario autenticado, carga de cuentas, reglas de dueño del recurso y respuestas 401/403
 ├── business        Servicios (interfaz + implementación), DTO, mappers y excepciones
 └── persistence     Entidades JPA y repositorios
 ```

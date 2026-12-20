@@ -53,6 +53,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     boolean existsByMemberId(Long memberId);
 
+    boolean existsByIdAndMemberId(Long id, Long memberId);
+
     /**
      * ¿Hay otra reserva activa en la sala que se cruce con [start, end)?
      * Si una termina justo cuando empieza la otra no se cruzan (RN-01).

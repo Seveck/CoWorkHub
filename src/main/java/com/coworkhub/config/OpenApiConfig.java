@@ -56,12 +56,17 @@ public class OpenApiConfig {
                                 El código es la regla de negocio violada (`RN-01` a `RN-12`) o el tipo de error \
                                 (`VALIDACION`, `SOLICITUD_INVALIDA`, `NO_ENCONTRADO`, ...).
 
-                                Las fechas y horas de las reservas son locales de la sede (`yyyy-MM-ddTHH:mm:ss`)."""))
+                                Las fechas y horas de las reservas son locales de la sede (`yyyy-MM-ddTHH:mm:ss`).
+
+                                Todos los endpoints de `/api` exigen autenticación (botón **Authorize**). ADMIN gestiona \
+                                los catálogos; ADMIN y RECEPTIONIST gestionan miembros y reservas; un MEMBER consulta \
+                                catálogos y disponibilidad, y solo accede a sus propias reservas y a su consumo."""))
                 .components(new Components()
                         .addSecuritySchemes(SECURITY_SCHEME, new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("basic")
-                                .description("Usuario y contraseña de un usuario de prueba (por ejemplo admin / admin123)."))
+                                .description("Usuario y contraseña de un usuario de prueba: admin / admin123, "
+                                        + "recepcion / recepcion123, ana / ana123 o carlos / carlos123."))
                         .addSchemas(ERROR_SCHEMA, errorSchema())
                         .addResponses("Validacion", error("Datos de entrada inválidos", Map.of(
                                 "validacion", example("Campo obligatorio vacío", "El nombre es obligatorio", "VALIDACION"),
@@ -75,6 +80,12 @@ public class OpenApiConfig {
                                         "El valor 'mañana' no es válido para 'fecha'", "SOLICITUD_INVALIDA"),
                                 "rango", example("Rango horario invertido",
                                         "La hora de inicio debe ser anterior a la hora de fin", "SOLICITUD_INVALIDA"))))
+                        .addResponses("NoAutenticado", error("Faltan las credenciales o no son válidas", Map.of(
+                                "noAutenticado", example("Sin credenciales o con credenciales incorrectas",
+                                        "Debe autenticarse con credenciales válidas", "NO_AUTENTICADO"))))
+                        .addResponses("AccesoDenegado", error("El rol no tiene permiso, o un MEMBER pidió datos de otro miembro", Map.of(
+                                "accesoDenegado", example("Un miembro consulta la reserva de otro",
+                                        "No tiene permiso para realizar esta operación", "ACCESO_DENEGADO"))))
                         .addResponses("NoEncontrado", error("El recurso no existe", Map.of(
                                 "noEncontrado", example("Id inexistente", "Sala con id 99 no existe", "NO_ENCONTRADO"))))
                         .addResponses("Duplicado", error("Ya existe un registro con esos datos únicos (RN-11)", Map.of(
@@ -107,16 +118,17 @@ public class OpenApiConfig {
     }
 
     /**
-     * Agrega la respuesta 500 a todas las operaciones y ordena las secciones como el flujo de uso
-     * (catálogo, miembros, disponibilidad, reservas). Se aplica también a cada grupo.
+     * Agrega las respuestas 401 y 500 a todas las operaciones (todas exigen autenticación) y ordena
+     * las secciones como el flujo de uso (catálogo, miembros, disponibilidad, reservas).
+     * Se aplica también a cada grupo.
      */
     @Bean
     public GlobalOpenApiCustomizer commonResponsesAndTagOrder() {
         return openApi -> {
             if (openApi.getPaths() != null) {
-                openApi.getPaths().values().forEach(path -> path.readOperations().forEach(operation ->
-                        operation.getResponses().addApiResponse("500",
-                                new ApiResponse().$ref(ApiErrorResponses.INTERNAL))));
+                openApi.getPaths().values().forEach(path -> path.readOperations().forEach(operation -> operation.getResponses()
+                        .addApiResponse("401", new ApiResponse().$ref(ApiErrorResponses.UNAUTHORIZED))
+                        .addApiResponse("500", new ApiResponse().$ref(ApiErrorResponses.INTERNAL))));
             }
             if (openApi.getTags() != null) {
                 openApi.getTags().sort(Comparator.comparingInt(tag -> {

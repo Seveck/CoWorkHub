@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -71,6 +72,8 @@ public class MemberController {
             + "Se puede filtrar por parte del nombre (sin distinguir mayúsculas) y por estado.")
     @ApiResponse(responseCode = "200", description = "Lista de miembros")
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.INVALID_PARAMETER)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")
     @GetMapping
     public List<MemberResponse> findAll(
             @Parameter(description = "Parte del nombre completo", example = "gómez")
@@ -83,6 +86,8 @@ public class MemberController {
     @Operation(summary = "Consultar un miembro por id")
     @ApiResponse(responseCode = "200", description = "Miembro encontrado")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST') or (hasRole('MEMBER') and @access.isSelf(authentication, #id))")
     @GetMapping("/{id}")
     public MemberResponse findById(@PathVariable Long id) {
         return memberService.findById(id);
@@ -94,6 +99,8 @@ public class MemberController {
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.DUPLICATE)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")
     @PostMapping
     public ResponseEntity<MemberResponse> create(@Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(examples = @ExampleObject(name = "miembro", value = CREATE_EXAMPLE))) MemberCreateRequest request) {
@@ -107,6 +114,8 @@ public class MemberController {
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.DUPLICATE)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")
     @PutMapping("/{id}")
     public MemberResponse update(@PathVariable Long id, @Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(examples = @ExampleObject(name = "miembro", value = UPDATE_EXAMPLE))) MemberUpdateRequest request) {
@@ -116,6 +125,8 @@ public class MemberController {
     @Operation(summary = "Suspender un miembro", description = "Un miembro suspendido no puede hacer reservas nuevas (RN-05).")
     @ApiResponse(responseCode = "200", description = "Miembro suspendido")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")
     @PatchMapping("/{id}/suspender")
     public MemberResponse suspend(@PathVariable Long id) {
         return memberService.suspend(id);
@@ -124,6 +135,8 @@ public class MemberController {
     @Operation(summary = "Reactivar un miembro")
     @ApiResponse(responseCode = "200", description = "Miembro activo")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")
     @PatchMapping("/{id}/activar")
     public MemberResponse activate(@PathVariable Long id) {
         return memberService.activate(id);
@@ -135,6 +148,8 @@ public class MemberController {
     @ApiResponse(responseCode = "200", description = "Consumo del mes")
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.INVALID_PARAMETER)
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST') or (hasRole('MEMBER') and @access.isSelf(authentication, #id))")
     @GetMapping("/{id}/consumo")
     public ConsumptionResponse consumption(@PathVariable Long id,
                                            @Parameter(description = "Mes en formato yyyy-MM",
@@ -149,6 +164,8 @@ public class MemberController {
     @ApiResponse(responseCode = "200", description = "Miembro eliminado")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.IN_USE)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         memberService.delete(id);

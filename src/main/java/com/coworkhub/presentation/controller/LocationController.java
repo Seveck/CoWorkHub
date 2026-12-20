@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -64,6 +65,8 @@ public class LocationController {
     @Operation(summary = "Crear una sede")
     @ApiResponse(responseCode = "201", description = "Sede creada")
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<LocationResponse> create(@Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(examples = @ExampleObject(name = "sede", value = REQUEST_EXAMPLE))) LocationRequest request) {
@@ -75,6 +78,8 @@ public class LocationController {
     @ApiResponse(responseCode = "200", description = "Sede actualizada")
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public LocationResponse update(@PathVariable Long id, @Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(examples = @ExampleObject(name = "sede", value = REQUEST_EXAMPLE))) LocationRequest request) {
@@ -85,6 +90,8 @@ public class LocationController {
     @ApiResponse(responseCode = "200", description = "Sede eliminada")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.IN_USE)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         locationService.delete(id);

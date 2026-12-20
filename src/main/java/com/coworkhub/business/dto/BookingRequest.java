@@ -28,6 +28,11 @@ public record BookingRequest(
 
         List<@Valid @NotNull BookingServiceRequest> servicios) {
 
+    /** Copia de la solicitud a nombre de otro miembro (se usa cuando reserva un MEMBER). */
+    public BookingRequest withMiembroId(Long memberId) {
+        return new BookingRequest(salaId, memberId, inicio, fin, asistentes, servicios);
+    }
+
     public List<BookingServiceRequest> serviciosOrEmpty() {
         return servicios == null ? List.of() : servicios;
     }

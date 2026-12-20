@@ -12,6 +12,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -26,6 +28,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import com.coworkhub.business.exception.BusinessRuleException;
 import com.coworkhub.business.exception.InvalidRequestException;
 import com.coworkhub.business.exception.ResourceNotFoundException;
+import com.coworkhub.security.SecurityErrorHandler;
 
 /**
  * Traduce todas las excepciones a una respuesta HTTP con el cuerpo único
@@ -80,6 +83,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         log.warn("Bloqueo no disponible: {}", ex.getMessage());
         return respond(HttpStatus.CONFLICT,
                 "Otra operación está modificando el mismo recurso; intente de nuevo", ErrorCode.CONCURRENCY);
+    }
+
+    /**
+     * 403: {@code @PreAuthorize} rechazó la operación (rol sin permiso o datos de otro miembro).
+     * Sin este handler, el handler genérico respondería 500.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+        return respond(HttpStatus.FORBIDDEN, SecurityErrorHandler.FORBIDDEN_MESSAGE, ErrorCode.FORBIDDEN);
+    }
+
+    /** 401: la autenticación falló dentro de un controlador. */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
+        return respond(HttpStatus.UNAUTHORIZED, SecurityErrorHandler.UNAUTHORIZED_MESSAGE, ErrorCode.UNAUTHORIZED);
     }
 
     /** 500: cualquier error inesperado. Se registra completo, pero no se exponen detalles internos. */

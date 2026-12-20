@@ -10,6 +10,8 @@ public final class ApiErrorResponses {
 
     public static final String VALIDATION = PREFIX + "Validacion";
     public static final String INVALID_PARAMETER = PREFIX + "ParametroInvalido";
+    public static final String UNAUTHORIZED = PREFIX + "NoAutenticado";
+    public static final String FORBIDDEN = PREFIX + "AccesoDenegado";
     public static final String NOT_FOUND = PREFIX + "NoEncontrado";
     public static final String DUPLICATE = PREFIX + "Duplicado";
     public static final String IN_USE = PREFIX + "EnUso";

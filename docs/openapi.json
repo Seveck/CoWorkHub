@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "description": "API REST de la red de coworking CoWorkHub: sedes, salas, equipamiento, servicios adicionales, planes de membresía, miembros, disponibilidad y reservas.\n\nTodas las respuestas de error usan el mismo cuerpo `{error, codigo, timestamp}`. El código es la regla de negocio violada (`RN-01` a `RN-12`) o el tipo de error (`VALIDACION`, `SOLICITUD_INVALIDA`, `NO_ENCONTRADO`, ...).\n\nLas fechas y horas de las reservas son locales de la sede (`yyyy-MM-ddTHH:mm:ss`).",
+    "description": "API REST de la red de coworking CoWorkHub: sedes, salas, equipamiento, servicios adicionales, planes de membresía, miembros, disponibilidad y reservas.\n\nTodas las respuestas de error usan el mismo cuerpo `{error, codigo, timestamp}`. El código es la regla de negocio violada (`RN-01` a `RN-12`) o el tipo de error (`VALIDACION`, `SOLICITUD_INVALIDA`, `NO_ENCONTRADO`, ...).\n\nLas fechas y horas de las reservas son locales de la sede (`yyyy-MM-ddTHH:mm:ss`).\n\nTodos los endpoints de `/api` exigen autenticación (botón **Authorize**). ADMIN gestiona los catálogos; ADMIN y RECEPTIONIST gestionan miembros y reservas; un MEMBER consulta catálogos y disponibilidad, y solo accede a sus propias reservas y a su consumo.",
     "title": "CoWorkHub API",
     "version": "1.0.0"
   },
@@ -143,6 +143,9 @@
           "400": {
             "$ref": "#/components/responses/ParametroInvalido"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -176,6 +179,9 @@
               }
             },
             "description": "Lista de equipamientos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
@@ -220,6 +226,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "409": {
             "$ref": "#/components/responses/Duplicado"
           },
@@ -251,6 +263,12 @@
         "responses": {
           "200": {
             "description": "Equipamiento eliminado"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -290,6 +308,9 @@
               }
             },
             "description": "Equipamiento encontrado"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -348,6 +369,12 @@
           },
           "400": {
             "$ref": "#/components/responses/Validacion"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -412,6 +439,12 @@
           "400": {
             "$ref": "#/components/responses/ParametroInvalido"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           }
@@ -461,6 +494,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -495,6 +534,12 @@
         "responses": {
           "200": {
             "description": "Miembro eliminado"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -534,6 +579,12 @@
               }
             },
             "description": "Miembro encontrado"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -595,6 +646,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -635,6 +692,12 @@
               }
             },
             "description": "Miembro activo"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -689,6 +752,12 @@
           "400": {
             "$ref": "#/components/responses/ParametroInvalido"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -728,6 +797,12 @@
             },
             "description": "Miembro suspendido"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -758,6 +833,9 @@
               }
             },
             "description": "Lista de planes"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
@@ -805,6 +883,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "409": {
             "$ref": "#/components/responses/Duplicado"
           },
@@ -836,6 +920,12 @@
         "responses": {
           "200": {
             "description": "Plan eliminado"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -875,6 +965,9 @@
               }
             },
             "description": "Plan encontrado"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -936,6 +1029,12 @@
           },
           "400": {
             "$ref": "#/components/responses/Validacion"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -1025,6 +1124,12 @@
           "400": {
             "$ref": "#/components/responses/ParametroInvalido"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           }
@@ -1035,7 +1140,7 @@
         ]
       },
       "post": {
-        "description": "Crea la reserva en estado PENDING y devuelve el costo calculado (RN-07): primero se usan las horas incluidas que le quedan al miembro en el mes; las horas excedentes se cobran a la tarifa de la sala con el descuento del plan, y se suman los servicios. Valida RN-01 a RN-06; si dos solicitudes piden la misma sala al mismo tiempo, solo una se crea.",
+        "description": "Crea la reserva en estado PENDING y devuelve el costo calculado (RN-07): primero se usan las horas incluidas que le quedan al miembro en el mes; las horas excedentes se cobran a la tarifa de la sala con el descuento del plan, y se suman los servicios. Valida RN-01 a RN-06; si dos solicitudes piden la misma sala al mismo tiempo, solo una se crea. ADMIN y RECEPTIONIST indican el miembroId; un MEMBER reserva siempre a su nombre y puede omitirlo.",
         "operationId": "create_3",
         "requestBody": {
           "content": {
@@ -1079,6 +1184,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -1120,6 +1231,12 @@
             },
             "description": "Reserva encontrada, con sus servicios y costos"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -1158,6 +1275,12 @@
               }
             },
             "description": "Reserva cancelada, con el cargo aplicado"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -1201,6 +1324,12 @@
             },
             "description": "Reserva completada"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -1242,6 +1371,12 @@
               }
             },
             "description": "Reserva confirmada"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -1307,6 +1442,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -1358,6 +1499,12 @@
             },
             "description": "Reserva con el costo recalculado"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -1404,6 +1551,9 @@
               }
             },
             "description": "Lista de salas"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
@@ -1457,6 +1607,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -1491,6 +1647,12 @@
         "responses": {
           "200": {
             "description": "Sala eliminada"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -1530,6 +1692,9 @@
               }
             },
             "description": "Sala encontrada"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -1598,6 +1763,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -1631,6 +1802,9 @@
               }
             },
             "description": "Lista de sedes"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
@@ -1679,6 +1853,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           }
@@ -1707,6 +1887,12 @@
         "responses": {
           "200": {
             "description": "Sede eliminada"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -1746,6 +1932,9 @@
               }
             },
             "description": "Sede encontrada"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -1809,6 +1998,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -1839,6 +2034,9 @@
               }
             },
             "description": "Lista de servicios adicionales"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
@@ -1884,6 +2082,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "409": {
             "$ref": "#/components/responses/Duplicado"
           },
@@ -1915,6 +2119,12 @@
         "responses": {
           "200": {
             "description": "Servicio adicional eliminado"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -1954,6 +2164,9 @@
               }
             },
             "description": "Servicio adicional encontrado"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
           },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
@@ -2014,6 +2227,12 @@
           "400": {
             "$ref": "#/components/responses/Validacion"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccesoDenegado"
+          },
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
@@ -2033,6 +2252,26 @@
   },
   "components": {
     "responses": {
+      "AccesoDenegado": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "accesoDenegado": {
+                "summary": "Un miembro consulta la reserva de otro",
+                "value": {
+                  "codigo": "ACCESO_DENEGADO",
+                  "error": "No tiene permiso para realizar esta operación",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "El rol no tiene permiso, o un MEMBER pidió datos de otro miembro"
+      },
       "Cancelacion": {
         "content": {
           "application/json": {
@@ -2148,6 +2387,26 @@
           }
         },
         "description": "El rango pedido está fuera del horario de la sede (RN-03)"
+      },
+      "NoAutenticado": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "noAutenticado": {
+                "summary": "Sin credenciales o con credenciales incorrectas",
+                "value": {
+                  "codigo": "NO_AUTENTICADO",
+                  "error": "Debe autenticarse con credenciales válidas",
+                  "timestamp": "2026-12-20T15:30:00Z"
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Faltan las credenciales o no son válidas"
       },
       "NoEncontrado": {
         "content": {
@@ -2933,7 +3192,7 @@
     },
     "securitySchemes": {
       "basicAuth": {
-        "description": "Usuario y contraseña de un usuario de prueba (por ejemplo admin / admin123).",
+        "description": "Usuario y contraseña de un usuario de prueba: admin / admin123, recepcion / recepcion123, ana / ana123 o carlos / carlos123.",
         "scheme": "basic",
         "type": "http"
       }

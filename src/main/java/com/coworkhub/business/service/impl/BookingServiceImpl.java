@@ -160,6 +160,11 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
+    public boolean isOwnedBy(Long bookingId, Long memberId) {
+        return memberId != null && bookingRepository.existsByIdAndMemberId(bookingId, memberId);
+    }
+
+    @Override
     @Transactional
     public BookingResponse confirm(Long id) {
         Booking booking = lockBooking(id);

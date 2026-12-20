@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -72,6 +73,8 @@ public class RoomController {
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND, description = "La sede o algún equipamiento no existe")
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.DUPLICATE, description = "Ya existe una sala con ese nombre en la sede (RN-11)")
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<RoomResponse> create(@Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(examples = @ExampleObject(name = "sala", value = REQUEST_EXAMPLE))) RoomRequest request) {
@@ -84,6 +87,8 @@ public class RoomController {
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.DUPLICATE, description = "Ya existe una sala con ese nombre en la sede (RN-11)")
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public RoomResponse update(@PathVariable Long id, @Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(examples = @ExampleObject(name = "sala", value = REQUEST_EXAMPLE))) RoomRequest request) {
@@ -94,6 +99,8 @@ public class RoomController {
     @ApiResponse(responseCode = "200", description = "Sala eliminada")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.IN_USE)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         roomService.delete(id);

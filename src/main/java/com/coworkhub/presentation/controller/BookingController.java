@@ -6,6 +6,8 @@ import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +25,7 @@ import com.coworkhub.business.dto.CancellationResponse;
 import com.coworkhub.business.service.BookingService;
 import com.coworkhub.persistence.entity.BookingStatus;
 import com.coworkhub.presentation.doc.ApiErrorResponses;
+import com.coworkhub.security.AuthenticatedUser;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -68,21 +71,29 @@ public class BookingController {
             Crea la reserva en estado PENDING y devuelve el costo calculado (RN-07): primero se usan las horas \
             incluidas que le quedan al miembro en el mes; las horas excedentes se cobran a la tarifa de la sala con \
             el descuento del plan, y se suman los servicios. Valida RN-01 a RN-06; si dos solicitudes piden la misma \
-            sala al mismo tiempo, solo una se crea.""")
+            sala al mismo tiempo, solo una se crea. ADMIN y RECEPTIONIST indican el miembroId; un MEMBER reserva \
+            siempre a su nombre y puede omitirlo.""")
     @ApiResponse(responseCode = "201", description = "Reserva creada con su costo")
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.BOOKING_RULE)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST') or (hasRole('MEMBER') and @access.canBookFor(authentication, #request.miembroId()))")
     @PostMapping
     public ResponseEntity<BookingResponse> create(@Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
-            content = @Content(examples = @ExampleObject(name = "reserva", value = BOOKING_EXAMPLE))) BookingRequest request) {
-        BookingResponse created = bookingService.create(request);
+            content = @Content(examples = @ExampleObject(name = "reserva", value = BOOKING_EXAMPLE))) BookingRequest request,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedUser user) {
+        // El miembro siempre reserva a su nombre; puede omitir miembroId.
+        BookingRequest effective = user.isMember() ? request.withMiembroId(user.memberId()) : request;
+        BookingResponse created = bookingService.create(effective);
         return ResponseEntity.created(URI.create("/api/reservas/" + created.id())).body(created);
     }
 
     @Operation(summary = "Consultar una reserva por id")
     @ApiResponse(responseCode = "200", description = "Reserva encontrada, con sus servicios y costos")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST') or (hasRole('MEMBER') and @access.ownsBooking(authentication, #id))")
     @GetMapping("/{id}")
     public BookingResponse findById(@PathVariable Long id) {
         return bookingService.findById(id);
@@ -96,6 +107,8 @@ public class BookingController {
             (las de ese día) o `estado`.""")
     @ApiResponse(responseCode = "200", description = "Reservas que cumplen el filtro")
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.INVALID_PARAMETER)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST') or (hasRole('MEMBER') and #salaId == null and #fecha == null and #estado == null and @access.isSelf(authentication, #miembroId))")
     @GetMapping
     public List<BookingResponse> findAll(
             @Parameter(description = "Reservas de un miembro", example = "1")
@@ -113,6 +126,8 @@ public class BookingController {
     @ApiResponse(responseCode = "200", description = "Reserva confirmada")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.TRANSITION)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")
     @PostMapping("/{id}/confirmar")
     public BookingResponse confirm(@PathVariable Long id) {
         return bookingService.confirm(id);
@@ -122,6 +137,8 @@ public class BookingController {
     @ApiResponse(responseCode = "200", description = "Reserva completada")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.TRANSITION)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")
     @PostMapping("/{id}/completar")
     public BookingResponse complete(@PathVariable Long id) {
         return bookingService.complete(id);
@@ -134,6 +151,8 @@ public class BookingController {
     @ApiResponse(responseCode = "200", description = "Reserva cancelada, con el cargo aplicado")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.CANCELLATION)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST') or (hasRole('MEMBER') and @access.ownsBooking(authentication, #id))")
     @PostMapping("/{id}/cancelar")
     public CancellationResponse cancel(@PathVariable Long id) {
         return bookingService.cancel(id);
@@ -146,6 +165,8 @@ public class BookingController {
     @ApiResponse(responseCode = "400", ref = ApiErrorResponses.VALIDATION)
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.ONLY_PENDING)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST') or (hasRole('MEMBER') and @access.ownsBooking(authentication, #id))")
     @PostMapping("/{id}/servicios")
     public BookingResponse addService(@PathVariable Long id, @Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(examples = @ExampleObject(name = "servicio", value = SERVICE_EXAMPLE))) BookingServiceRequest request) {
@@ -157,6 +178,8 @@ public class BookingController {
     @ApiResponse(responseCode = "200", description = "Reserva con el costo recalculado")
     @ApiResponse(responseCode = "404", ref = ApiErrorResponses.NOT_FOUND)
     @ApiResponse(responseCode = "409", ref = ApiErrorResponses.ONLY_PENDING)
+    @ApiResponse(responseCode = "403", ref = ApiErrorResponses.FORBIDDEN)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST') or (hasRole('MEMBER') and @access.ownsBooking(authentication, #id))")
     @DeleteMapping("/{id}/servicios/{servicioId}")
     public BookingResponse removeService(@PathVariable Long id, @PathVariable Long servicioId) {
         return bookingService.removeService(id, servicioId);
